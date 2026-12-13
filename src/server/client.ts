@@ -789,6 +789,22 @@ export class Client {
   }
 
   /**
+   * Gets the project of the running language server that handles a file
+   *
+   * @param {string} filePath - Absolute or relative path to the file
+   * @returns {{ name: string; path: string } | undefined} Project name and path, or undefined when no running server handles the file
+   */
+  getProjectRoot(filePath: string): { name: string; path: string } | undefined {
+    const project = this.getServerInfo(filePath);
+    const languageId = project ? this.getLanguageId(project) : undefined;
+    if (!project || !languageId) {
+      return undefined;
+    }
+    const projectConfig = this.config.getServerConfig(languageId).projects.find((id) => id.name === project);
+    return projectConfig ? { name: projectConfig.name, path: projectConfig.path } : undefined;
+  }
+
+  /**
    * Gets the cached project files for a specific project
    * 
    * Retrieves the list of discovered files from cache or performs file discovery

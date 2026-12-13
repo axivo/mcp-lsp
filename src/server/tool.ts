@@ -816,8 +816,8 @@ export class McpTool {
       },
       _meta: {
         usage: [
-          'Place cursor on symbol usage or reference, not definition',
-          'Returns empty array when cursor is placed on symbol definition'
+          'Answers no definition when cursor is placed on symbol definition',
+          'Place cursor on symbol usage or reference, not definition'
         ]
       }
     };

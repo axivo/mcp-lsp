@@ -7,6 +7,7 @@
  */
 
 import { McpServer, type ServerContext } from '@modelcontextprotocol/server';
+import { relative, resolve } from 'node:path';
 import {
   CallHierarchyIncomingCallsParams,
   CallHierarchyIncomingCallsRequest,
@@ -60,6 +61,7 @@ import {
   WorkspaceSymbolRequest
 } from 'vscode-languageserver-protocol';
 import { z } from 'zod';
+import { Answer } from './answer.js';
 import { Client, Response } from './client.js';
 import { Config } from './config.js';
 import { Logger } from './logger.js';
@@ -206,6 +208,32 @@ export class Mcp {
     this.logger = logger;
     this.query = query;
     this.tool = new McpTool(limit, query);
+  }
+
+  /**
+   * Turns the locations of a language server answer into readable lines
+   *
+   * Each location shows as a path relative to the project, a line counted
+   * from 1 and the line of code. An answer that is not a location, such as
+   * an error message, is returned as it is.
+   *
+   * @private
+   * @param {string} filePath - File the request was about
+   * @param {number} line - Zero-based line the request was about
+   * @param {unknown} result - Language server answer
+   * @param {string} what - What was searched, such as `references`
+   * @param {string} none - Line written when nothing was found
+   * @returns {unknown} Readable lines, or the answer as it was
+   */
+  private answerLocations(filePath: string, line: number, result: unknown, what: string, none: string): unknown {
+    if (typeof result === 'string' || !Answer.isLocations(result)) {
+      return result;
+    }
+    const project = this.client.getProjectRoot(filePath);
+    const places = Answer.getPlaces(result, project?.path);
+    const file = project ? relative(project.path, resolve(filePath)) : filePath;
+    const where = project ? ` in project '${project.name}'` : '';
+    return Answer.write(places, `${what} of the symbol at ${file}:${line + 1}${where}`, none);
   }
 
   /**
@@ -496,7 +524,8 @@ export class Mcp {
       position: { character: args.character, line: args.line },
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
-    return await this.client.sendServerRequest(args.file_path, ImplementationRequest.method, params, ctx.mcpReq.signal);
+    const result = await this.client.sendServerRequest(args.file_path, ImplementationRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(args.file_path, params.position.line, result, 'implementations', 'No implementation found.');
   }
 
   /**
@@ -954,7 +983,8 @@ export class Mcp {
       position: { character: args.character, line: args.line },
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
-    return await this.client.sendServerRequest(args.file_path, DefinitionRequest.method, params, ctx.mcpReq.signal);
+    const result = await this.client.sendServerRequest(args.file_path, DefinitionRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(args.file_path, params.position.line, result, 'definitions', 'No definition found.');
   }
 
   /**
@@ -974,7 +1004,8 @@ export class Mcp {
       position: { character: args.character, line: args.line },
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
-    return await this.client.sendServerRequest(args.file_path, ReferencesRequest.method, params, ctx.mcpReq.signal);
+    const result = await this.client.sendServerRequest(args.file_path, ReferencesRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(args.file_path, params.position.line, result, 'references', 'No references found.');
   }
 
   /**
@@ -1041,7 +1072,8 @@ export class Mcp {
       position: { character: args.character, line: args.line },
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
-    return await this.client.sendServerRequest(args.file_path, TypeDefinitionRequest.method, params, ctx.mcpReq.signal);
+    const result = await this.client.sendServerRequest(args.file_path, TypeDefinitionRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(args.file_path, params.position.line, result, 'type definitions', 'No type definition found.');
   }
 
   /**

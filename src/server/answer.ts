@@ -1,0 +1,128 @@
+/**
+ * Readable Answers for Locations
+ *
+ * @module server/answer
+ * @author AXIVO
+ * @license BSD-3-Clause
+ */
+
+import { readFileSync } from 'node:fs';
+import { isAbsolute, relative } from 'node:path';
+import { Uri } from './uri.js';
+
+/**
+ * A place in a file, as the answer shows it
+ *
+ * @property {string} code - The line of code, trimmed
+ * @property {number} line - Line counted from 1
+ * @property {string} path - Path relative to the project, or absolute when outside it
+ */
+export type Place = {
+  code: string;
+  line: number;
+  path: string;
+};
+
+/**
+ * A location in the shape a language server sends it, a `Location` or a `LocationLink`
+ */
+type LspLocation = {
+  range?: { start: { line: number } };
+  targetSelectionRange?: { start: { line: number } };
+  targetUri?: string;
+  uri?: string;
+};
+
+/**
+ * Turns the locations a language server answers into lines a reader can use
+ *
+ * Each location becomes the file's path relative to the project, the line
+ * counted from 1 and the line of code itself, so the answer is readable
+ * without opening every file. A last `Checked:` line says what was searched.
+ *
+ * @class Answer
+ */
+export class Answer {
+  /**
+   * Reads the lines of each file once, while one answer is built
+   *
+   * @private
+   * @static
+   * @param {Map<string, string[]>} files - Lines already read, by path
+   * @param {string} path - File to read
+   * @returns {string[]} Lines of the file, or none when it cannot be read
+   */
+  private static getLines(files: Map<string, string[]>, path: string): string[] {
+    let lines = files.get(path);
+    if (!lines) {
+      try {
+        lines = readFileSync(path, 'utf8').split(/\r?\n/);
+      } catch {
+        lines = [];
+      }
+      files.set(path, lines);
+    }
+    return lines;
+  }
+
+  /**
+   * Builds the places of a language server answer
+   *
+   * @static
+   * @param {unknown} result - Locations or location links, one or a list
+   * @param {string} [root] - Project path the paths are made relative to
+   * @returns {Place[]} Places in the order the language server gave them, without duplicates
+   */
+  static getPlaces(result: unknown, root?: string): Place[] {
+    if (result === null || result === undefined) {
+      return [];
+    }
+    const files = new Map<string, string[]>();
+    const places: Place[] = [];
+    const seen = new Set<string>();
+    for (const item of (Array.isArray(result) ? result : [result]) as LspLocation[]) {
+      const uri = item.targetUri ?? item.uri ?? '';
+      const start = (item.targetSelectionRange ?? item.range)?.start.line ?? 0;
+      const file = Uri.toPath(uri);
+      const local = root ? relative(root, file) : file;
+      const path = local.startsWith('..') || isAbsolute(local) ? file : local;
+      const key = `${path}:${start}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        places.push({ code: (Answer.getLines(files, file)[start] ?? '').trim(), line: start + 1, path });
+      }
+    }
+    return places;
+  }
+
+  /**
+   * Tells whether a language server answer is a location or a list of locations
+   *
+   * @static
+   * @param {unknown} result - Language server answer
+   * @returns {boolean} True for a location, a list of locations, an empty list or null
+   */
+  static isLocations(result: unknown): boolean {
+    if (result === null || result === undefined) {
+      return true;
+    }
+    const items = Array.isArray(result) ? result : [result];
+    return items.every((item) => typeof item === 'object' && item !== null && ('uri' in item || 'targetUri' in item) && ('range' in item || 'targetSelectionRange' in item));
+  }
+
+  /**
+   * Writes places as lines of text, ending with what was checked
+   *
+   * @static
+   * @param {Place[]} places - Places to write
+   * @param {string} checked - What was searched, for the last line
+   * @param {string} none - Line written when there is no place
+   * @returns {string} One line per place, then the `Checked:` line
+   */
+  static write(places: Place[], checked: string, none: string): string {
+    const files = new Set(places.map((place) => place.path)).size;
+    const count = `${places.length} ${places.length === 1 ? 'location' : 'locations'} in ${files} ${files === 1 ? 'file' : 'files'}`;
+    const lines = places.length ? places.map((place) => `${place.path}:${place.line}: ${place.code}`) : [none];
+    return [...lines, `Checked: ${checked}, ${count}`].join('\n');
+  }
+}
