@@ -65,6 +65,7 @@ import { Answer } from './answer.js';
 import { Client, Response } from './client.js';
 import { Config } from './config.js';
 import { Logger } from './logger.js';
+import { Symbols, type Target } from './symbol.js';
 import { McpTool } from './tool.js';
 import { Uri } from './uri.js';
 
@@ -146,6 +147,7 @@ export class Mcp {
   private limit: number;
   private logger: Logger;
   private query: string;
+  private symbols: Symbols;
   private tool: McpTool;
   /**
    * The LSP capability each tool needs, and the `McpTool` method that defines it
@@ -207,6 +209,7 @@ export class Mcp {
     this.limit = limit;
     this.logger = logger;
     this.query = query;
+    this.symbols = new Symbols(client);
     this.tool = new McpTool(limit, query);
   }
 
@@ -269,6 +272,31 @@ export class Mcp {
   }
 
   /**
+   * Finds what a tool call is about: a symbol by name, or a position or range in a file
+   *
+   * @private
+   * @param {object} args - Tool arguments with `file_path` and either `symbol`, `line` and `character`, or a start and end
+   * @param {AbortSignal} signal - Cancels the language server requests
+   * @returns {Promise<Target | string>} The file, position and range, or a readable answer when the name matches none or several symbols
+   * @throws {TypeError} When neither a symbol nor a whole position is given
+   */
+  private async getTarget(args: { character?: number; end_character?: number; end_line?: number; file_path: string; line?: number; start_character?: number; start_line?: number; symbol?: string }, signal: AbortSignal): Promise<Target | string> {
+    if (args.symbol) {
+      return await this.symbols.resolve(args.file_path, args.symbol, signal);
+    }
+    if (args.line !== undefined && args.character !== undefined) {
+      const position = { character: args.character, line: args.line };
+      return { file: resolve(args.file_path), name: '', position, range: { end: position, start: position } };
+    }
+    if (args.start_line !== undefined && args.start_character !== undefined && args.end_line !== undefined && args.end_character !== undefined) {
+      const start = { character: args.start_character, line: args.start_line };
+      return { file: resolve(args.file_path), name: '', position: start, range: { end: { character: args.end_character, line: args.end_line }, start } };
+    }
+    const position = 'start_line' in args || 'end_line' in args ? '`start_line`, `start_character`, `end_line` and `end_character`' : 'both `line` and `character`';
+    throw new TypeError(`Pass \`symbol\`, or ${position}`);
+  }
+
+  /**
    * Gets the capability and the definition of every tool, as `get_server_capabilities` lists them
    *
    * @private
@@ -324,11 +352,15 @@ export class Mcp {
    * @returns {Promise<CallHierarchyItem[] | string>} Array of call hierarchy items or error message
    */
   private async handleGetCallHierarchy(args: Input<'getCallHierarchy'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: CallHierarchyPrepareParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, CallHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, CallHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -343,15 +375,19 @@ export class Mcp {
    * @returns {Promise<CodeAction[] | string>} Array of available code actions or error message
    */
   private async handleGetCodeActions(args: Input<'getCodeActions'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: CodeActionParams = {
       context: { diagnostics: [] },
       range: {
-        start: { character: args.character, line: args.line },
-        end: { character: args.character, line: args.line }
+        start: target.position,
+        end: target.position
       },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, CodeActionRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, CodeActionRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -482,11 +518,15 @@ export class Mcp {
    * @returns {Promise<DocumentHighlight[] | string>} Array of highlight ranges or error message
    */
   private async handleGetHighlights(args: Input<'getHighlights'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: TextDocumentPositionParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, DocumentHighlightRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, DocumentHighlightRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -501,11 +541,15 @@ export class Mcp {
    * @returns {Promise<Hover | string>} Hover content with documentation or error message
    */
   private async handleGetHover(args: Input<'getHover'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: TextDocumentPositionParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, HoverRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, HoverRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -520,12 +564,16 @@ export class Mcp {
    * @returns {Promise<Location[] | string>} Array of implementation locations or error message
    */
   private async handleGetImplementations(args: Input<'getImplementations'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: TextDocumentPositionParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    const result = await this.client.sendServerRequest(args.file_path, ImplementationRequest.method, params, ctx.mcpReq.signal);
-    return this.answerLocations(args.file_path, params.position.line, result, 'implementations', 'No implementation found.');
+    const result = await this.client.sendServerRequest(target.file, ImplementationRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(target.file, target.position.line, result, 'implementations', 'No implementation found.');
   }
 
   /**
@@ -574,14 +622,15 @@ export class Mcp {
    * @returns {Promise<InlayHint[] | string>} Array of inlay hints or error message
    */
   private async handleGetInlayHints(args: Input<'getInlayHints'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: InlayHintParams = {
-      range: {
-        start: { character: args.start_character, line: args.start_line },
-        end: { character: args.end_character, line: args.end_line }
-      },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      range: target.range,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, InlayHintRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, InlayHintRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -611,11 +660,15 @@ export class Mcp {
    * @returns {Promise<LinkedEditingRanges | string>} Linked editing ranges or error message
    */
   private async handleGetLinkedEditingRange(args: Input<'getLinkedEditingRange'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: LinkedEditingRangeParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, LinkedEditingRangeRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, LinkedEditingRangeRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -727,15 +780,16 @@ export class Mcp {
    * @returns {Promise<TextEdit[] | string>} Array of text edits for range formatting or error message
    */
   private async handleGetRangeFormat(args: Input<'getRangeFormat'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params = {
       options: { tabSize: 2, insertSpaces: true },
-      range: {
-        start: { character: args.start_character, line: args.start_line },
-        end: { character: args.end_character, line: args.end_line }
-      },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      range: target.range,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, DocumentRangeFormattingRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, DocumentRangeFormattingRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -769,11 +823,15 @@ export class Mcp {
    * @returns {Promise<SelectionRange[] | string>} Array of expanded selection ranges or error message
    */
   private async handleGetSelectionRange(args: Input<'getSelectionRange'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: SelectionRangeParams = {
-      positions: [{ character: args.character, line: args.line }],
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      positions: [target.position],
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, SelectionRangeRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, SelectionRangeRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -922,11 +980,15 @@ export class Mcp {
    * @returns {Promise<SignatureHelp | string>} Signature help information or error message
    */
   private async handleGetSignature(args: Input<'getSignature'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: TextDocumentPositionParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, SignatureHelpRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, SignatureHelpRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -979,12 +1041,16 @@ export class Mcp {
    * @returns {Promise<Location[] | string>} Array of definition locations or error message
    */
   private async handleGetSymbolDefinitions(args: Input<'getSymbolDefinitions'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: TextDocumentPositionParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    const result = await this.client.sendServerRequest(args.file_path, DefinitionRequest.method, params, ctx.mcpReq.signal);
-    return this.answerLocations(args.file_path, params.position.line, result, 'definitions', 'No definition found.');
+    const result = await this.client.sendServerRequest(target.file, DefinitionRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(target.file, target.position.line, result, 'definitions', 'No definition found.');
   }
 
   /**
@@ -999,13 +1065,17 @@ export class Mcp {
    * @returns {Promise<Location[] | string>} Array of reference locations or error message
    */
   private async handleGetSymbolReferences(args: Input<'getSymbolReferences'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: ReferenceParams = {
       context: { includeDeclaration: args.include_declaration ?? true },
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    const result = await this.client.sendServerRequest(args.file_path, ReferencesRequest.method, params, ctx.mcpReq.signal);
-    return this.answerLocations(args.file_path, params.position.line, result, 'references', 'No references found.');
+    const result = await this.client.sendServerRequest(target.file, ReferencesRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(target.file, target.position.line, result, 'references', 'No references found.');
   }
 
   /**
@@ -1020,12 +1090,16 @@ export class Mcp {
    * @returns {Promise<WorkspaceEdit | string>} Workspace edit with rename changes or error message
    */
   private async handleGetSymbolRenames(args: Input<'getSymbolRenames'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: RenameParams = {
       newName: args.new_name,
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, RenameRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, RenameRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -1068,12 +1142,16 @@ export class Mcp {
    * @returns {Promise<Location[] | string>} Array of type definition locations or error message
    */
   private async handleGetTypeDefinitions(args: Input<'getTypeDefinitions'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: TextDocumentPositionParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    const result = await this.client.sendServerRequest(args.file_path, TypeDefinitionRequest.method, params, ctx.mcpReq.signal);
-    return this.answerLocations(args.file_path, params.position.line, result, 'type definitions', 'No type definition found.');
+    const result = await this.client.sendServerRequest(target.file, TypeDefinitionRequest.method, params, ctx.mcpReq.signal);
+    return this.answerLocations(target.file, target.position.line, result, 'type definitions', 'No type definition found.');
   }
 
   /**
@@ -1088,11 +1166,15 @@ export class Mcp {
    * @returns {Promise<TypeHierarchyItem[] | string>} Array of type hierarchy items or error message
    */
   private async handleGetTypeHierarchy(args: Input<'getTypeHierarchy'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
     const params: TypeHierarchyPrepareParams = {
-      position: { character: args.character, line: args.line },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(args.file_path, TypeHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
+    return await this.client.sendServerRequest(target.file, TypeHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**

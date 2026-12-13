@@ -52,14 +52,20 @@ export class McpTool {
       title: 'Call Hierarchy',
       description: 'Build call hierarchy showing caller and callee relationships',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -77,14 +83,20 @@ export class McpTool {
       title: 'Code Actions',
       description: 'Get automated code fixes and refactoring suggestions at cursor position',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -251,14 +263,20 @@ export class McpTool {
       title: 'Highlights',
       description: 'Highlight all occurrences of symbol at cursor position',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -276,9 +294,10 @@ export class McpTool {
       title: 'Hover',
       description: 'Show type information and documentation at cursor position',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
@@ -287,6 +306,7 @@ export class McpTool {
       },
       _meta: {
         usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them',
           'Returns null when hovering over whitespace or comments'
         ]
       }
@@ -306,14 +326,20 @@ export class McpTool {
       title: 'Implementations',
       description: 'Find all locations where interface or abstract method is implemented',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -378,16 +404,22 @@ export class McpTool {
       title: 'Inlay Hints',
       description: 'Show inline type annotations and parameter hints in code range',
       inputSchema: z.object({
-        end_character: z.number().int().nonnegative().describe('End character position (zero-based)'),
-        end_line: z.number().int().nonnegative().describe('End line number (zero-based)'),
+        end_character: z.number().int().nonnegative().optional().describe('End character position (zero-based), instead of `symbol`'),
+        end_line: z.number().int().nonnegative().optional().describe('End line number (zero-based), instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        start_character: z.number().int().nonnegative().describe('Start character position (zero-based)'),
-        start_line: z.number().int().nonnegative().describe('Start line number (zero-based)')
+        start_character: z.number().int().nonnegative().optional().describe('Start character position (zero-based), instead of `symbol`'),
+        start_line: z.number().int().nonnegative().optional().describe('Start line number (zero-based), instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, its whole declaration is the range')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -429,14 +461,20 @@ export class McpTool {
       title: 'Linked Editing Range',
       description: 'Find related ranges that should be edited simultaneously',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -559,16 +597,22 @@ export class McpTool {
       title: 'Range Format',
       description: 'Format specific code range using language server rules',
       inputSchema: z.object({
-        end_character: z.number().int().nonnegative().describe('End character position (zero-based)'),
-        end_line: z.number().int().nonnegative().describe('End line number (zero-based)'),
+        end_character: z.number().int().nonnegative().optional().describe('End character position (zero-based), instead of `symbol`'),
+        end_line: z.number().int().nonnegative().optional().describe('End line number (zero-based), instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        start_character: z.number().int().nonnegative().describe('Start character position (zero-based)'),
-        start_line: z.number().int().nonnegative().describe('Start line number (zero-based)')
+        start_character: z.number().int().nonnegative().optional().describe('Start character position (zero-based), instead of `symbol`'),
+        start_line: z.number().int().nonnegative().optional().describe('Start line number (zero-based), instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, its whole declaration is the range')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -610,14 +654,20 @@ export class McpTool {
       title: 'Selection Range',
       description: 'Expand selection to logical code boundaries',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -734,14 +784,20 @@ export class McpTool {
       title: 'Signature',
       description: 'Show function parameters and signature help at cursor position',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -805,9 +861,10 @@ export class McpTool {
       title: 'Symbol Definitions',
       description: 'Navigate to where symbol is originally defined',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
@@ -817,6 +874,7 @@ export class McpTool {
       _meta: {
         usage: [
           'Answers no definition when cursor is placed on symbol definition',
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them',
           'Place cursor on symbol usage or reference, not definition'
         ]
       }
@@ -836,10 +894,11 @@ export class McpTool {
       title: 'Symbol References',
       description: 'Find all locations where symbol is used or referenced',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
         include_declaration: z.boolean().default(true).describe('Include declaration in results'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
@@ -848,6 +907,7 @@ export class McpTool {
       },
       _meta: {
         usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them',
           'Place cursor on symbol name',
           'Works with simple symbol references, not complex expressions'
         ]
@@ -868,15 +928,21 @@ export class McpTool {
       title: 'Symbol Renames',
       description: 'Preview all locations that would be renamed with symbol',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)'),
-        new_name: z.string().min(1).describe('New name for the symbol')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        new_name: z.string().min(1).describe('New name for the symbol'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -919,14 +985,20 @@ export class McpTool {
       title: 'Type Definitions',
       description: 'Navigate to where symbol type is defined',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }
@@ -944,14 +1016,20 @@ export class McpTool {
       title: 'Type Hierarchy',
       description: 'Build type hierarchy showing inheritance relationships',
       inputSchema: z.object({
-        character: z.number().int().nonnegative().describe('Character position (zero-based)'),
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().describe('Line number (zero-based)')
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
       }
     };
   }

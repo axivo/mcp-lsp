@@ -50,12 +50,12 @@ function getTools(): Map<string, Config> {
 
 const tools = getTools();
 
-test('there are 39 tools, the same names as in 1.1.0', () => {
+test('there are 39 tools, the names in the tool list', () => {
   assert.equal(tools.size, 39);
   assert.deepEqual([...tools.keys()].sort(), baseline.map((row) => row.name));
 });
 
-test('every description, input description and usage line is the one of 1.1.0', () => {
+test('every description, input description and usage line is the one in the tool list', () => {
   for (const row of baseline) {
     const config = tools.get(row.name);
     assert.ok(config, row.name);
@@ -69,7 +69,7 @@ test('every description, input description and usage line is the one of 1.1.0', 
   }
 });
 
-test('an input is required exactly where it was in 1.1.0, an input with a default is optional', () => {
+test('an input is required exactly where the tool list says, an input with a default is optional', () => {
   for (const row of baseline) {
     const schema = z.toJSONSchema(tools.get(row.name)?.inputSchema ?? z.object({}), { io: 'input' }) as { properties: Record<string, { type: string }>; required?: string[] };
     const required = Object.entries(row.inputs).filter(([, input]) => input.required).map(([key]) => key);
@@ -128,11 +128,12 @@ test('a tool whose inputs are all optional takes an empty call', () => {
 });
 
 test('a required input refuses what 1.1.0 refused: missing, empty text, an empty item', () => {
-  const hover = tools.get('get_hover')?.inputSchema;
-  assert.ok(hover);
-  assert.equal(hover.safeParse({ file_path: '/a.ts' }).success, false);
-  assert.equal(hover.safeParse({ character: 0, file_path: '', line: 0 }).success, false);
-  assert.equal(hover.safeParse({ character: 0, file_path: '/a.ts', line: 0 }).success, true);
+  const completions = tools.get('get_completions')?.inputSchema;
+  assert.ok(completions);
+  assert.equal(completions.safeParse({ file_path: '/a.ts' }).success, false);
+  assert.equal(completions.safeParse({ character: 0, file_path: '', line: 0 }).success, false);
+  assert.equal(completions.safeParse({ character: 0, file_path: '/a.ts', line: 0 }).success, true);
+  assert.equal(tools.get('get_hover')?.inputSchema.safeParse({ file_path: '/a.ts', symbol: '' }).success, false);
   const incoming = tools.get('get_incoming_calls')?.inputSchema;
   assert.ok(incoming);
   assert.equal(incoming.safeParse({ item: {} }).success, false);

@@ -4,8 +4,8 @@
     "description": "Build call hierarchy showing caller and callee relationships",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -14,20 +14,27 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_code_actions",
     "description": "Get automated code fixes and refactoring suggestions at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -36,12 +43,19 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_code_resolves",
@@ -148,8 +162,8 @@
     "description": "Highlight all occurrences of symbol at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -158,20 +172,27 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_hover",
     "description": "Show type information and documentation at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -180,12 +201,18 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
     "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them",
       "Returns null when hovering over whitespace or comments"
     ]
   },
@@ -194,8 +221,8 @@
     "description": "Find all locations where interface or abstract method is implemented",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -204,12 +231,19 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_incoming_calls",
@@ -245,13 +279,13 @@
     "description": "Show inline type annotations and parameter hints in code range",
     "inputs": {
       "end_character": {
-        "description": "End character position (zero-based)",
-        "required": true,
+        "description": "End character position (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "end_line": {
-        "description": "End line number (zero-based)",
-        "required": true,
+        "description": "End line number (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -260,17 +294,24 @@
         "type": "string"
       },
       "start_character": {
-        "description": "Start character position (zero-based)",
-        "required": true,
+        "description": "Start character position (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "start_line": {
-        "description": "Start line number (zero-based)",
-        "required": true,
+        "description": "Start line number (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, its whole declaration is the range",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_link_resolves",
@@ -294,8 +335,8 @@
     "description": "Find related ranges that should be edited simultaneously",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -304,12 +345,19 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_links",
@@ -406,13 +454,13 @@
     "description": "Format specific code range using language server rules",
     "inputs": {
       "end_character": {
-        "description": "End character position (zero-based)",
-        "required": true,
+        "description": "End character position (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "end_line": {
-        "description": "End line number (zero-based)",
-        "required": true,
+        "description": "End line number (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -421,17 +469,24 @@
         "type": "string"
       },
       "start_character": {
-        "description": "Start character position (zero-based)",
-        "required": true,
+        "description": "Start character position (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "start_line": {
-        "description": "Start line number (zero-based)",
-        "required": true,
+        "description": "Start line number (zero-based), instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, its whole declaration is the range",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_resolves",
@@ -455,8 +510,8 @@
     "description": "Expand selection to logical code boundaries",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -465,12 +520,19 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_semantic_tokens",
@@ -529,8 +591,8 @@
     "description": "Show function parameters and signature help at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -539,12 +601,19 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_subtypes",
@@ -575,8 +644,8 @@
     "description": "Navigate to where symbol is originally defined",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -585,13 +654,19 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
     "usage": [
       "Answers no definition when cursor is placed on symbol definition",
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them",
       "Place cursor on symbol usage or reference, not definition"
     ]
   },
@@ -600,8 +675,8 @@
     "description": "Find all locations where symbol is used or referenced",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -615,12 +690,18 @@
         "type": "boolean"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
     "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them",
       "Place cursor on symbol name",
       "Works with simple symbol references, not complex expressions"
     ]
@@ -630,8 +711,8 @@
     "description": "Preview all locations that would be renamed with symbol",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -640,17 +721,24 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "new_name": {
         "description": "New name for the symbol",
         "required": true,
         "type": "string"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_symbols",
@@ -679,8 +767,8 @@
     "description": "Navigate to where symbol type is defined",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -689,20 +777,27 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "get_type_hierarchy",
     "description": "Build type hierarchy showing inheritance relationships",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
-        "required": true,
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
         "type": "number"
       },
       "file_path": {
@@ -711,12 +806,19 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based)",
-        "required": true,
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
   },
   {
     "name": "restart_server",

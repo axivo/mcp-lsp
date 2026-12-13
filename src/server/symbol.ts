@@ -1,0 +1,169 @@
+/**
+ * Symbol Name Resolution
+ *
+ * @module server/symbol
+ * @author AXIVO
+ * @license BSD-3-Clause
+ */
+
+import { readFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
+import { DocumentSymbolRequest, WorkspaceSymbolRequest, type Position, type Range } from 'vscode-languageserver-protocol';
+import { Answer, type Place } from './answer.js';
+import { Client } from './client.js';
+import { Uri } from './uri.js';
+
+/**
+ * A symbol found by name
+ *
+ * @property {string} file - Absolute path of the file that declares it
+ * @property {string} name - Symbol name, with its container when the server gave one
+ * @property {Position} position - Position of the name, for requests that take a position
+ * @property {Range} range - Whole declaration, for requests that take a range
+ */
+export type Target = {
+  file: string;
+  name: string;
+  position: Position;
+  range: Range;
+};
+
+/**
+ * A symbol the way a language server lists it, a `DocumentSymbol` or a `SymbolInformation`
+ */
+type LspSymbol = {
+  children?: LspSymbol[];
+  containerName?: string;
+  location?: { range?: Range; uri: string };
+  name: string;
+  range?: Range;
+  selectionRange?: Range;
+};
+
+/**
+ * Finds a symbol by its name, so a tool can take a name instead of a position
+ *
+ * A name is looked up in the file's own symbols first, then in the project's
+ * workspace symbols. `Greeter.greet` names a member by its container. When a
+ * name matches more than one symbol, the matches are listed in words, and
+ * none is picked.
+ *
+ * @class Symbols
+ */
+export class Symbols {
+  private client: Client;
+
+  /**
+   * Creates a resolver that asks the running language servers
+   *
+   * @param {Client} client - Client of the running language servers
+   */
+  constructor(client: Client) {
+    this.client = client;
+  }
+
+  /**
+   * Flattens document symbols, keeping each child's container name
+   *
+   * @private
+   * @param {LspSymbol[]} symbols - Symbols as the server listed them
+   * @param {string} uri - URI of the file, for document symbols that carry none
+   * @param {string} [container] - Name of the parent symbol
+   * @returns {Target[]} One entry per symbol, children included
+   */
+  private flatten(symbols: LspSymbol[], uri: string, container?: string): Target[] {
+    const targets: Target[] = [];
+    for (const symbol of symbols) {
+      const range = symbol.range ?? symbol.location?.range;
+      if (range) {
+        const name = symbol.containerName ?? container;
+        const file = Uri.toPath(symbol.location?.uri ?? uri);
+        targets.push({ file, name: name ? `${name}.${symbol.name}` : symbol.name, position: this.getNamePosition(file, symbol.name, (symbol.selectionRange ?? range).start), range });
+      }
+      if (symbol.children?.length) {
+        targets.push(...this.flatten(symbol.children, uri, symbol.name));
+      }
+    }
+    return targets;
+  }
+
+  /**
+   * Finds where a name starts on its line, since some servers give the start of the whole declaration
+   *
+   * @private
+   * @param {string} file - File that declares the symbol
+   * @param {string} name - Symbol name without its container
+   * @param {Position} start - Start the server gave
+   * @returns {Position} Position of the name, or the given start when the name is not on that line
+   */
+  private getNamePosition(file: string, name: string, start: Position): Position {
+    try {
+      const text = readFileSync(file, 'utf8').split(/\r?\n/)[start.line] ?? '';
+      const match = new RegExp(`(?<![\\w$])${name.replace(/[$]/g, '\\$')}(?![\\w$])`).exec(text.slice(start.character));
+      return match ? { character: start.character + match.index, line: start.line } : start;
+    } catch {
+      return start;
+    }
+  }
+
+  /**
+   * Keeps the symbols a name points to
+   *
+   * A name that matches a symbol's full name, container included, keeps only
+   * those, so `greet` is the top-level function when there is one, and
+   * `Greeter.greet` the member. Otherwise the name matches members of any
+   * container.
+   *
+   * @private
+   * @param {Target[]} targets - Candidate symbols
+   * @param {string} name - Name, or container and name joined by a dot
+   * @returns {Target[]} Matching symbols, one per declaring line
+   */
+  private match(targets: Target[], name: string): Target[] {
+    const seen = new Set<string>();
+    const unique = targets.filter((target) => {
+      const key = `${target.file}:${target.position.line}:${target.name}`;
+      const found = !seen.has(key);
+      seen.add(key);
+      return found;
+    });
+    const exact = unique.filter((target) => target.name === name);
+    return exact.length ? exact : unique.filter((target) => target.name.endsWith(`.${name}`));
+  }
+
+  /**
+   * Resolves a symbol name to the symbol it names
+   *
+   * @param {string} filePath - File the question is about, its symbols are searched first
+   * @param {string} name - Symbol name, or container and name joined by a dot
+   * @param {AbortSignal} [signal] - Cancels the language server requests
+   * @returns {Promise<Target | string>} The symbol, or a readable answer when none or several match
+   */
+  async resolve(filePath: string, name: string, signal?: AbortSignal): Promise<Target | string> {
+    const file = resolve(filePath);
+    const uri = Uri.fromPath(file);
+    const documents = await this.client.sendServerRequest(file, DocumentSymbolRequest.method, { textDocument: { uri } }, signal);
+    if (typeof documents === 'string') {
+      return documents;
+    }
+    let matches = Array.isArray(documents) ? this.match(this.flatten(documents as LspSymbol[], uri), name) : [];
+    let scope = 'file';
+    if (!matches.length) {
+      const query = name.split('.').at(-1) ?? name;
+      const workspace = await this.client.sendServerRequest(file, WorkspaceSymbolRequest.method, { query }, signal);
+      matches = Array.isArray(workspace) ? this.match(this.flatten(workspace as LspSymbol[], uri), name) : [];
+      scope = 'project';
+    }
+    if (matches.length === 1 && matches[0]) {
+      return matches[0];
+    }
+    const project = this.client.getProjectRoot(file);
+    const places: Place[] = Answer.getPlaces(matches.map((match) => ({ range: { end: match.position, start: match.position }, uri: Uri.fromPath(match.file) })), project?.path);
+    const where = project ? `the symbols of ${relative(project.path, file)} and of project '${project.name}'` : `the symbols of ${file}`;
+    if (!matches.length) {
+      return Answer.write([], `${where} for '${name}'`, `No symbol named '${name}' was found, pass line and character instead.`);
+    }
+    const lines = Answer.write(places, `the ${scope} symbols for '${name}'`, '').split('\n');
+    return [`'${name}' names ${matches.length} symbols, pass the file and line of the one you mean, or its container as Container.${name.split('.').at(-1)}:`, ...lines].join('\n');
+  }
+}
