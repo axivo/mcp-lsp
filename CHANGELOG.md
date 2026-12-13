@@ -4,6 +4,27 @@ All notable changes to the Language Server Protocol MCP Server will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Cancellation of a tool call reaches the language server as a `$/cancelRequest` notification
+- Test suite run with `node --test`, covering the tool schemas, the server factory and request cancellation
+- Tool titles and annotations, with `stop_server` marked destructive and every `get_*` tool marked read only
+
+### Changed
+
+- MCP SDK moved from `@modelcontextprotocol/sdk` to `@modelcontextprotocol/server` 2.5.0
+- Server built by one `createServer()` factory served with `serveStdio()`, registering each tool with `registerTool()`
+- Tool inputs defined and validated as zod schemas, with defaults kept in the schemas
+- SDK warnings written to stderr through the server logger
+- TypeScript 7 and Node.js module resolution
+
+### Fixed
+
+- Tool call with no arguments answering "No arguments provided" for tools whose inputs are all optional
+- Invalid tool input now answered as a tool error, instead of a plain text answer
+
 ## [1.1.0] - 2025-11-03
 
 ### Added
