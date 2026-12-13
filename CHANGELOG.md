@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- A tool whose language server answers `null` says so in one sentence naming the tool and the place it asked about, with no guess at why, instead of the bare `null` 1.1.0 passed on
 - **Breaking:** lines and characters count from 1, in every input (`line`, `character`, `start_line`, `start_character`, `end_line`, `end_character`) and in every answer, raw answers included, so a line read in one answer is the line to pass to the next tool; 1.1.0 counted from 0 in both, as the protocol does, and the bridge converts at the language server
 - `get_hover` answers a header line with the relative path, the line counted from 1 and the symbol, then the language server's own text unchanged, parts separated by a blank line and a part with a language as a fenced block, then the notes line; an empty hover says so in words
 - MCP SDK moved from `@modelcontextprotocol/sdk` to `@modelcontextprotocol/server` 2.5.0

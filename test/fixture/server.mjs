@@ -172,6 +172,7 @@ const initialize = ({
     documentSymbolProvider: true,
     hoverProvider: true,
     referencesProvider: true,
+    signatureHelpProvider: { triggerCharacters: ['('] },
     textDocumentSync: 1,
     typeHierarchyProvider: true,
     workspaceSymbolProvider: true
@@ -234,6 +235,7 @@ connection.onRequest('textDocument/hover', async (params) => {
       return { contents: { kind: 'markdown', value } };
   }
 });
+connection.onRequest('textDocument/signatureHelp', () => null);
 connection.onRequest('textDocument/prepareCallHierarchy', (params) => {
   const word = getWord(params.textDocument.uri, params.position);
   return getItems().filter((item) => item.name === word && item.uri === params.textDocument.uri);

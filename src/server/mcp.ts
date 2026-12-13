@@ -8,7 +8,7 @@
 
 import { McpServer, type ServerContext } from '@modelcontextprotocol/server';
 import { memorySkillFiles, type SkillCatalog, SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
-import { relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import {
   CodeActionParams,
   CodeActionRequest,
@@ -381,6 +381,26 @@ export class Mcp {
   }
 
   /**
+   * Says that the language server answered nothing, naming where it was asked
+   *
+   * The protocol answers null when a server has nothing for a position, like
+   * signature help outside a call or a hover on an external command. 1.1.0
+   * passed the bare `null` on, which reads like a failure. The sentence names
+   * the place and adds no guess at why.
+   *
+   * @private
+   * @param {string} name - Name of the tool
+   * @param {unknown} input - Tool arguments
+   * @returns {string} One sentence
+   */
+  private getNothing(name: string, input: unknown): string {
+    const args = (input ?? {}) as { character?: number; file_path?: string; line?: number; symbol?: string };
+    const file = args.file_path ? relative(this.client.getProjectRoot(args.file_path)?.path ?? dirname(resolve(args.file_path)), resolve(args.file_path)) : undefined;
+    const where = file === undefined ? '' : args.symbol ? ` for '${args.symbol}' in ${file}` : args.line !== undefined ? ` at ${file}:${args.line}${args.character !== undefined ? `:${args.character}` : ''}` : ` for ${file}`;
+    return `${name} found nothing${where}: the language server returned nothing for it.`;
+  }
+
+  /**
    * Wraps a tool handler so its answer is the text the agent reads
    *
    * A handler returns an LSP answer, a `Response` or a plain message. A
@@ -397,6 +417,9 @@ export class Mcp {
     return async (...args: A) => {
       try {
         const result = await handler(...args);
+        if (result === null || result === undefined) {
+          return { content: [{ type: 'text', text: this.getNothing(name, args[0]) }] };
+        }
         return { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(Answer.fromOne(result)) }] };
       } catch (error) {
         const signal = (args[1] as ServerContext | undefined)?.mcpReq?.signal;

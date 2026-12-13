@@ -8,13 +8,14 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '../../dist/server/client.js';
 import { Config } from '../../dist/server/config.js';
 import { Logger } from '../../dist/server/logger.js';
 import { Mcp } from '../../dist/server/mcp.js';
-import { call, connect } from '../fixture/setup.ts';
+import { call, connect, getConfig, project } from '../fixture/setup.ts';
 
 type ToolResult = { content: { text: string; type: string }[]; isError?: boolean };
 
@@ -103,4 +104,21 @@ test('get_server_capabilities lists each tool with its name, description and inp
   const hover = listing.find((row) => row.tool.name === 'get_hover');
   assert.equal(hover?.capability, 'hoverProvider');
   assert.equal(hover?.tool.inputSchema.type, 'object');
+});
+
+test('a language server that answers null is named with the place it was asked, not a bare null', async () => {
+  const config = getConfig();
+  const logger = new Logger(config);
+  const client = new Client(config, logger, '');
+  const peer = await connect(new Mcp(client, config, logger, 250, '').createServer());
+  try {
+    await call(peer, 'start_server', { language_id: 'typescript', project: 'fixture' });
+    const byPosition = await call(peer, 'get_signature', { character: 17, file_path: join(project, 'greet.ts'), line: 1 });
+    assert.equal(byPosition.content[0]?.text, 'get_signature found nothing at greet.ts:1:17: the language server returned nothing for it.');
+    const byName = await call(peer, 'get_signature', { file_path: join(project, 'greet.ts'), symbol: 'greet' });
+    assert.equal(byName.content[0]?.text, "get_signature found nothing for 'greet' in greet.ts: the language server returned nothing for it.");
+  } finally {
+    await client.stopServer('fixture');
+    await peer.close();
+  }
 });
