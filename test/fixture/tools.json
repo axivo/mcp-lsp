@@ -1,0 +1,767 @@
+[
+  {
+    "name": "get_call_hierarchy",
+    "description": "Build call hierarchy showing caller and callee relationships",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_code_actions",
+    "description": "Get automated code fixes and refactoring suggestions at cursor position",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_code_resolves",
+    "description": "Resolve additional details for a code action item",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file where the code action was obtained",
+        "required": true,
+        "type": "string"
+      },
+      "item": {
+        "description": "Code action item from get_code_actions tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_colors",
+    "description": "Extract color definitions and references from document",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_completions",
+    "description": "Get completions and auto-suggestions at cursor position",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "limit": {
+        "description": "Pagination limit for number of completions to return",
+        "required": false,
+        "type": "number"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "offset": {
+        "description": "Pagination offset for number of completions to skip",
+        "required": false,
+        "type": "number"
+      }
+    },
+    "usage": [
+      "Place cursor after trigger characters",
+      "Returns empty array when cursor is placed on whitespace"
+    ]
+  },
+  {
+    "name": "get_diagnostics",
+    "description": "Get errors, warnings, and info messages from document",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_folding_ranges",
+    "description": "Identify collapsible code sections for code editor folding from document",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_format",
+    "description": "Format entire document using language server rules",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_highlights",
+    "description": "Highlight all occurrences of symbol at cursor position",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_hover",
+    "description": "Show type information and documentation at cursor position",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": [
+      "Returns null when hovering over whitespace or comments"
+    ]
+  },
+  {
+    "name": "get_implementations",
+    "description": "Find all locations where interface or abstract method is implemented",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_incoming_calls",
+    "description": "Show all functions that call this symbol",
+    "inputs": {
+      "item": {
+        "description": "Call hierarchy item from get_call_hierarchy tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_inlay_hint",
+    "description": "Resolve additional details for an inlay hint item",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file where the inlay hint was obtained",
+        "required": true,
+        "type": "string"
+      },
+      "item": {
+        "description": "Inlay hint item from get_inlay_hints tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_inlay_hints",
+    "description": "Show inline type annotations and parameter hints in code range",
+    "inputs": {
+      "end_character": {
+        "description": "End character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "end_line": {
+        "description": "End line number (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "start_character": {
+        "description": "Start character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "start_line": {
+        "description": "Start line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_link_resolves",
+    "description": "Resolve target URL for a document link item",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file where the document link was obtained",
+        "required": true,
+        "type": "string"
+      },
+      "item": {
+        "description": "Document link item from get_links tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_linked_editing_range",
+    "description": "Find related ranges that should be edited simultaneously",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_links",
+    "description": "Extract clickable links and references from document",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_outgoing_calls",
+    "description": "Show all functions that this symbol calls",
+    "inputs": {
+      "item": {
+        "description": "Call hierarchy item from get_call_hierarchy tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_project_files",
+    "description": "List all files in the project workspace",
+    "inputs": {
+      "language_id": {
+        "description": "Language identifier",
+        "required": true,
+        "type": "string"
+      },
+      "limit": {
+        "description": "Pagination limit for number of files to return",
+        "required": false,
+        "type": "number"
+      },
+      "offset": {
+        "description": "Pagination offset for number of files to skip",
+        "required": false,
+        "type": "number"
+      },
+      "project": {
+        "description": "Project name to list files from",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_project_symbols",
+    "description": "Search for symbols across entire project workspace",
+    "inputs": {
+      "language_id": {
+        "description": "Language identifier",
+        "required": true,
+        "type": "string"
+      },
+      "limit": {
+        "description": "Pagination limit for number of symbols to return",
+        "required": false,
+        "type": "number"
+      },
+      "offset": {
+        "description": "Pagination offset for number of symbols to skip",
+        "required": false,
+        "type": "number"
+      },
+      "project": {
+        "description": "Project name to search within",
+        "required": true,
+        "type": "string"
+      },
+      "query": {
+        "description": "Symbol search query",
+        "required": false,
+        "type": "string"
+      },
+      "timeout": {
+        "description": "Optional load timeout in milliseconds",
+        "required": false,
+        "type": "number"
+      }
+    },
+    "usage": [
+      "Returns all project symbols when an empty query is used"
+    ]
+  },
+  {
+    "name": "get_range_format",
+    "description": "Format specific code range using language server rules",
+    "inputs": {
+      "end_character": {
+        "description": "End character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "end_line": {
+        "description": "End line number (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "start_character": {
+        "description": "Start character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "start_line": {
+        "description": "Start line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_resolves",
+    "description": "Resolve additional details for a completion item",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file where the completion was obtained",
+        "required": true,
+        "type": "string"
+      },
+      "item": {
+        "description": "Completion item from get_completions tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_selection_range",
+    "description": "Expand selection to logical code boundaries",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_semantic_tokens",
+    "description": "Extract detailed syntax tokens for advanced highlighting and analysis from document",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_server_capabilities",
+    "description": "Get language server capabilities and tool mappings",
+    "inputs": {
+      "language_id": {
+        "description": "Language identifier",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": [
+      "Field `supported` defines which tools can be used with language server",
+      "Returns capabilities metadata including tool definitions and usage notes",
+      "Returns tools that can be used with language server"
+    ]
+  },
+  {
+    "name": "get_server_projects",
+    "description": "List available projects for a language server",
+    "inputs": {
+      "language_id": {
+        "description": "Language identifier",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_server_status",
+    "description": "Check running status of language servers",
+    "inputs": {
+      "language_id": {
+        "description": "Optional language identifier",
+        "required": false,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_signature",
+    "description": "Show function parameters and signature help at cursor position",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_subtypes",
+    "description": "Find all subtypes that inherit from this type",
+    "inputs": {
+      "item": {
+        "description": "Type hierarchy item from get_type_hierarchy tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_supertypes",
+    "description": "Find all parent types that this type inherits from",
+    "inputs": {
+      "item": {
+        "description": "Type hierarchy item from get_type_hierarchy tool",
+        "required": true,
+        "type": "object"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_symbol_definitions",
+    "description": "Navigate to where symbol is originally defined",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": [
+      "Place cursor on symbol usage or reference, not definition",
+      "Returns empty array when cursor is placed on symbol definition"
+    ]
+  },
+  {
+    "name": "get_symbol_references",
+    "description": "Find all locations where symbol is used or referenced",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "include_declaration": {
+        "description": "Include declaration in results",
+        "required": false,
+        "type": "boolean"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": [
+      "Place cursor on symbol name",
+      "Works with simple symbol references, not complex expressions"
+    ]
+  },
+  {
+    "name": "get_symbol_renames",
+    "description": "Preview all locations that would be renamed with symbol",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "new_name": {
+        "description": "New name for the symbol",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_symbols",
+    "description": "List all symbols from document",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "limit": {
+        "description": "Pagination limit for number of symbols to return",
+        "required": false,
+        "type": "number"
+      },
+      "offset": {
+        "description": "Pagination offset for number of symbols to skip",
+        "required": false,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_type_definitions",
+    "description": "Navigate to where symbol type is defined",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "get_type_hierarchy",
+    "description": "Build type hierarchy showing inheritance relationships",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based)",
+        "required": true,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based)",
+        "required": true,
+        "type": "number"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "restart_server",
+    "description": "Restart language server with optional project selection",
+    "inputs": {
+      "language_id": {
+        "description": "Language identifier",
+        "required": true,
+        "type": "string"
+      },
+      "project": {
+        "description": "Project name to load",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "start_server",
+    "description": "Start language server with project selection",
+    "inputs": {
+      "language_id": {
+        "description": "Language identifier",
+        "required": true,
+        "type": "string"
+      },
+      "project": {
+        "description": "Optional project name to load (default: first server language project)",
+        "required": false,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "stop_server",
+    "description": "Stop running language server",
+    "inputs": {
+      "language_id": {
+        "description": "Language identifier",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  }
+]

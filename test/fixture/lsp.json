@@ -1,0 +1,15 @@
+{
+  "servers": {
+    "typescript": {
+      "args": ["--stdio"],
+      "command": "typescript-language-server",
+      "extensions": [".ts"],
+      "projects": [
+        {
+          "name": "fixture",
+          "path": "test/fixture/project"
+        }
+      ]
+    }
+  }
+}
