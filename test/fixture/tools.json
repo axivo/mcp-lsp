@@ -58,35 +58,6 @@
     ]
   },
   {
-    "name": "get_code_resolves",
-    "description": "Resolve additional details for a code action item",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file where the code action was obtained",
-        "required": true,
-        "type": "string"
-      },
-      "item": {
-        "description": "Code action item from get_code_actions tool",
-        "required": true,
-        "type": "object"
-      }
-    },
-    "usage": []
-  },
-  {
-    "name": "get_colors",
-    "description": "Extract color definitions and references from document",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      }
-    },
-    "usage": []
-  },
-  {
     "name": "get_completions",
     "description": "Get completions and auto-suggestions at cursor position",
     "inputs": {
@@ -134,42 +105,28 @@
     "usage": []
   },
   {
-    "name": "get_folding_ranges",
-    "description": "Identify collapsible code sections for code editor folding from document",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      }
-    },
-    "usage": []
-  },
-  {
-    "name": "get_format",
-    "description": "Format entire document using language server rules",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      }
-    },
-    "usage": []
-  },
-  {
-    "name": "get_highlights",
-    "description": "Highlight all occurrences of symbol at cursor position",
+    "name": "get_editor_feature",
+    "description": "Run a language server feature made for code editors, such as folding ranges or resolving an item",
     "inputs": {
       "character": {
         "description": "Character position (zero-based), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
+      "feature": {
+        "description": "Editor feature to run",
+        "required": true,
+        "type": "string"
+      },
       "file_path": {
         "description": "Path to the project file",
         "required": true,
         "type": "string"
+      },
+      "item": {
+        "description": "Item to resolve, from `get_code_actions`, `get_completions`, `get_links` or `get_inlay_hints`",
+        "required": false,
+        "type": "object"
       },
       "line": {
         "description": "Line number (zero-based), with `character`, instead of `symbol`",
@@ -183,8 +140,22 @@
       }
     },
     "usage": [
-      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+      "Pass `item` for `code_action_resolve`, `completion_resolve`, `document_link_resolve` and `inlay_hint_resolve`",
+      "Pass `symbol`, or `line` and `character`, for `highlights`, `linked_editing_range` and `selection_range`",
+      "The other features take the whole file from `file_path`"
     ]
+  },
+  {
+    "name": "get_format",
+    "description": "Format entire document using language server rules",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
   },
   {
     "name": "get_hover",
@@ -258,23 +229,6 @@
     "usage": []
   },
   {
-    "name": "get_inlay_hint",
-    "description": "Resolve additional details for an inlay hint item",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file where the inlay hint was obtained",
-        "required": true,
-        "type": "string"
-      },
-      "item": {
-        "description": "Inlay hint item from get_inlay_hints tool",
-        "required": true,
-        "type": "object"
-      }
-    },
-    "usage": []
-  },
-  {
     "name": "get_inlay_hints",
     "description": "Show inline type annotations and parameter hints in code range",
     "inputs": {
@@ -305,52 +259,6 @@
       },
       "symbol": {
         "description": "Symbol name, or `Container.name` for a member, its whole declaration is the range",
-        "required": false,
-        "type": "string"
-      }
-    },
-    "usage": [
-      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
-    ]
-  },
-  {
-    "name": "get_link_resolves",
-    "description": "Resolve target URL for a document link item",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file where the document link was obtained",
-        "required": true,
-        "type": "string"
-      },
-      "item": {
-        "description": "Document link item from get_links tool",
-        "required": true,
-        "type": "object"
-      }
-    },
-    "usage": []
-  },
-  {
-    "name": "get_linked_editing_range",
-    "description": "Find related ranges that should be edited simultaneously",
-    "inputs": {
-      "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      },
-      "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "symbol": {
-        "description": "Symbol name, or `Container.name` for a member, instead of a position",
         "required": false,
         "type": "string"
       }
@@ -487,64 +395,6 @@
     "usage": [
       "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
     ]
-  },
-  {
-    "name": "get_resolves",
-    "description": "Resolve additional details for a completion item",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file where the completion was obtained",
-        "required": true,
-        "type": "string"
-      },
-      "item": {
-        "description": "Completion item from get_completions tool",
-        "required": true,
-        "type": "object"
-      }
-    },
-    "usage": []
-  },
-  {
-    "name": "get_selection_range",
-    "description": "Expand selection to logical code boundaries",
-    "inputs": {
-      "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      },
-      "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "symbol": {
-        "description": "Symbol name, or `Container.name` for a member, instead of a position",
-        "required": false,
-        "type": "string"
-      }
-    },
-    "usage": [
-      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
-    ]
-  },
-  {
-    "name": "get_semantic_tokens",
-    "description": "Extract detailed syntax tokens for advanced highlighting and analysis from document",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      }
-    },
-    "usage": []
   },
   {
     "name": "get_server_capabilities",

@@ -102,53 +102,6 @@ export class McpTool {
   }
 
   /**
-   * Creates MCP tool for resolving code action details
-   *
-   * Enables fetching complete information for code actions including
-   * workspace edits, commands, and additional context.
-   *
-   * @returns {object} MCP tool definition for code action resolution
-   */
-  getCodeResolves() {
-    return {
-      title: 'Code Action Resolve',
-      description: 'Resolve additional details for a code action item',
-      inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file where the code action was obtained'),
-        item: McpTool.item.describe('Code action item from get_code_actions tool')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for document color extraction
-   *
-   * Identifies color values (hex, rgb, hsl) within documents for
-   * color picker integration and visual color management.
-   *
-   * @returns {object} MCP tool definition for color detection
-   */
-  getColors() {
-    return {
-      title: 'Colors',
-      description: 'Extract color definitions and references from document',
-      inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
    * Creates MCP tool for code completions and IntelliSense
    *
    * Provides context-aware auto-completion suggestions including symbols,
@@ -205,24 +158,37 @@ export class McpTool {
   }
 
   /**
-   * Creates MCP tool for code folding range identification
+   * Retrieves a language server feature made for code editors
    *
-   * Analyzes document structure to find collapsible code sections like
-   * functions, classes, blocks, and comments for improved editor navigation.
+   * Folds ten editor features into one tool: colors, folding ranges, highlights,
+   * linked editing range, selection range, semantic tokens, and resolving a code
+   * action, completion, document link or inlay hint item.
    *
-   * @returns {object} MCP tool definition for folding range analysis
+   * @returns {object} MCP tool definition for editor features
    */
-  getFoldingRanges() {
+  getEditorFeature() {
     return {
-      title: 'Folding Ranges',
-      description: 'Identify collapsible code sections for code editor folding from document',
+      title: 'Editor Feature',
+      description: 'Run a language server feature made for code editors, such as folding ranges or resolving an item',
       inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file')
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
+        feature: z.enum(['code_action_resolve', 'colors', 'completion_resolve', 'document_link_resolve', 'folding_ranges', 'highlights', 'inlay_hint_resolve', 'linked_editing_range', 'selection_range', 'semantic_tokens']).describe('Editor feature to run'),
+        file_path: z.string().min(1).describe('Path to the project file'),
+        item: McpTool.item.optional().describe('Item to resolve, from `get_code_actions`, `get_completions`, `get_links` or `get_inlay_hints`'),
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `item` for `code_action_resolve`, `completion_resolve`, `document_link_resolve` and `inlay_hint_resolve`',
+          'Pass `symbol`, or `line` and `character`, for `highlights`, `linked_editing_range` and `selection_range`',
+          'The other features take the whole file from `file_path`'
+        ]
       }
     };
   }
@@ -246,37 +212,6 @@ export class McpTool {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for symbol highlighting
-   *
-   * Highlights all occurrences of the symbol under cursor for visual
-   * identification and quick navigation to related code locations.
-   *
-   * @returns {object} MCP tool definition for symbol highlighting
-   */
-  getHighlights() {
-    return {
-      title: 'Highlights',
-      description: 'Highlight all occurrences of symbol at cursor position',
-      inputSchema: z.object({
-        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
-        file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
-        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      },
-      _meta: {
-        usage: [
-          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
-        ]
       }
     };
   }
@@ -368,30 +303,6 @@ export class McpTool {
   }
 
   /**
-   * Creates MCP tool for resolving inlay hint details
-   *
-   * Fetches complete information for inlay hints including tooltips,
-   * click actions, and extended documentation context.
-   *
-   * @returns {object} MCP tool definition for inlay hint resolution
-   */
-  getInlayHint() {
-    return {
-      title: 'Inlay Hint Resolve',
-      description: 'Resolve additional details for an inlay hint item',
-      inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file where the inlay hint was obtained'),
-        item: McpTool.item.describe('Inlay hint item from get_inlay_hints tool')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
    * Creates MCP tool for inline type annotations and parameter hints
    *
    * Provides visual type hints, parameter names, and return types
@@ -410,61 +321,6 @@ export class McpTool {
         start_character: z.number().int().nonnegative().optional().describe('Start character position (zero-based), instead of `symbol`'),
         start_line: z.number().int().nonnegative().optional().describe('Start line number (zero-based), instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, its whole declaration is the range')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      },
-      _meta: {
-        usage: [
-          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
-        ]
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for resolving document link targets
-   *
-   * Fetches actual target URLs for clickable links within documents,
-   * enabling navigation to external resources and file references.
-   *
-   * @returns {object} MCP tool definition for document link resolution
-   */
-  getLinkResolves() {
-    return {
-      title: 'Document Link Resolve',
-      description: 'Resolve target URL for a document link item',
-      inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file where the document link was obtained'),
-        item: McpTool.item.describe('Document link item from get_links tool')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for linked editing range discovery
-   *
-   * Identifies ranges that should be edited simultaneously, such as
-   * HTML tag pairs or variable declarations that need synchronized updates.
-   *
-   * @returns {object} MCP tool definition for linked editing analysis
-   */
-  getLinkedEditingRange() {
-    return {
-      title: 'Linked Editing Range',
-      description: 'Find related ranges that should be edited simultaneously',
-      inputSchema: z.object({
-        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
-        file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
-        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {
         readOnlyHint: true,
@@ -613,84 +469,6 @@ export class McpTool {
         usage: [
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
         ]
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for resolving completion item details
-   *
-   * Fetches extended information for completion items including
-   * documentation, additional text edits, and detailed type information.
-   *
-   * @returns {object} MCP tool definition for completion resolution
-   */
-  getResolves() {
-    return {
-      title: 'Completion Resolve',
-      description: 'Resolve additional details for a completion item',
-      inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file where the completion was obtained'),
-        item: McpTool.item.describe('Completion item from get_completions tool')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for intelligent selection expansion
-   *
-   * Expands text selection to logical code boundaries like expressions,
-   * statements, blocks, and functions for efficient code selection.
-   *
-   * @returns {object} MCP tool definition for selection range expansion
-   */
-  getSelectionRange() {
-    return {
-      title: 'Selection Range',
-      description: 'Expand selection to logical code boundaries',
-      inputSchema: z.object({
-        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
-        file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
-        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      },
-      _meta: {
-        usage: [
-          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
-        ]
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for semantic token analysis
-   *
-   * Extracts detailed syntax tokens for enhanced syntax highlighting,
-   * including token types, modifiers, and semantic classifications.
-   *
-   * @returns {object} MCP tool definition for semantic token extraction
-   */
-  getSemanticTokens() {
-    return {
-      title: 'Semantic Tokens',
-      description: 'Extract detailed syntax tokens for advanced highlighting and analysis from document',
-      inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
       }
     };
   }

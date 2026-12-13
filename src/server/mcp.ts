@@ -155,28 +155,19 @@ export class Mcp {
   private static readonly tools: Record<string, { capability: string; method: ToolName }> = {
     get_call_hierarchy: { capability: 'callHierarchyProvider', method: 'getCallHierarchy' },
     get_code_actions: { capability: 'codeActionProvider', method: 'getCodeActions' },
-    get_code_resolves: { capability: 'codeActionProvider', method: 'getCodeResolves' },
-    get_colors: { capability: 'colorProvider', method: 'getColors' },
     get_completions: { capability: 'completionProvider', method: 'getCompletions' },
     get_diagnostics: { capability: 'diagnosticProvider', method: 'getDiagnostics' },
-    get_folding_ranges: { capability: 'foldingRangeProvider', method: 'getFoldingRanges' },
+    get_editor_feature: { capability: 'textDocumentSync', method: 'getEditorFeature' },
     get_format: { capability: 'documentFormattingProvider', method: 'getFormat' },
-    get_highlights: { capability: 'documentHighlightProvider', method: 'getHighlights' },
     get_hover: { capability: 'hoverProvider', method: 'getHover' },
     get_implementations: { capability: 'implementationProvider', method: 'getImplementations' },
     get_incoming_calls: { capability: 'callHierarchyProvider', method: 'getIncomingCalls' },
-    get_inlay_hint: { capability: 'inlayHintProvider', method: 'getInlayHint' },
     get_inlay_hints: { capability: 'inlayHintProvider', method: 'getInlayHints' },
-    get_link_resolves: { capability: 'documentLinkProvider', method: 'getLinkResolves' },
-    get_linked_editing_range: { capability: 'linkedEditingRangeProvider', method: 'getLinkedEditingRange' },
     get_links: { capability: 'documentLinkProvider', method: 'getLinks' },
     get_outgoing_calls: { capability: 'callHierarchyProvider', method: 'getOutgoingCalls' },
     get_project_files: { capability: 'serverOperations', method: 'getProjectFiles' },
     get_project_symbols: { capability: 'workspaceSymbolProvider', method: 'getProjectSymbols' },
     get_range_format: { capability: 'documentRangeFormattingProvider', method: 'getRangeFormat' },
-    get_resolves: { capability: 'completionProvider', method: 'getResolves' },
-    get_selection_range: { capability: 'selectionRangeProvider', method: 'getSelectionRange' },
-    get_semantic_tokens: { capability: 'semanticTokensProvider', method: 'getSemanticTokens' },
     get_server_capabilities: { capability: 'serverOperations', method: 'getServerCapabilities' },
     get_server_projects: { capability: 'serverOperations', method: 'getServerProjects' },
     get_server_status: { capability: 'serverOperations', method: 'getServerStatus' },
@@ -269,6 +260,21 @@ export class Mcp {
       toolsMap['serverOperations'] = { supported: true, tools: serverOperations };
     }
     return toolsMap;
+  }
+
+  /**
+   * Gets the item an editor feature resolves
+   *
+   * @private
+   * @param {object} args - Editor feature arguments
+   * @returns {Record<string, unknown>} The item
+   * @throws {TypeError} When no item is given
+   */
+  private getItem(args: Input<'getEditorFeature'>): Record<string, unknown> {
+    if (!args.item) {
+      throw new TypeError(`Pass the \`item\` to resolve for the '${args.feature}' feature`);
+    }
+    return args.item;
   }
 
   /**
@@ -401,8 +407,8 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<CodeAction | string>} Resolved code action with full details or error message
    */
-  private async handleGetCodeResolves(args: Input<'getCodeResolves'>, ctx: ServerContext): Promise<unknown> {
-    return await this.client.sendServerRequest(args.file_path, CodeActionResolveRequest.method, args.item, ctx.mcpReq.signal);
+  private async handleGetCodeResolves(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
+    return await this.client.sendServerRequest(args.file_path, CodeActionResolveRequest.method, this.getItem(args), ctx.mcpReq.signal);
   }
 
   /**
@@ -415,7 +421,7 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<ColorInformation[] | string>} Array of color information or error message
    */
-  private async handleGetColors(args: Input<'getColors'>, ctx: ServerContext): Promise<unknown> {
+  private async handleGetColors(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
     const params = {
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
@@ -470,6 +476,33 @@ export class Mcp {
   }
 
   /**
+   * Runs one of the language server features made for code editors
+   *
+   * Ten features an agent rarely needs sit behind this one tool, so the tool
+   * list stays short. Each feature keeps the handler it had as its own tool.
+   *
+   * @private
+   * @param {object} args - Feature name, file and what the feature needs
+   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
+   * @returns {Promise<unknown>} What the feature answers
+   */
+  private async handleGetEditorFeature(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
+    const features: Record<Input<'getEditorFeature'>['feature'], (args: Input<'getEditorFeature'>, ctx: ServerContext) => Promise<unknown>> = {
+      code_action_resolve: this.handleGetCodeResolves,
+      colors: this.handleGetColors,
+      completion_resolve: this.handleGetResolves,
+      document_link_resolve: this.handleGetLinkResolves,
+      folding_ranges: this.handleGetFoldingRanges,
+      highlights: this.handleGetHighlights,
+      inlay_hint_resolve: this.handleGetInlayHint,
+      linked_editing_range: this.handleGetLinkedEditingRange,
+      selection_range: this.handleGetSelectionRange,
+      semantic_tokens: this.handleGetSemanticTokens
+    };
+    return await features[args.feature].call(this, args, ctx);
+  }
+
+  /**
    * Identifies collapsible code sections for editor folding
    *
    * Analyzes document structure to find foldable regions like functions,
@@ -480,7 +513,7 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<FoldingRange[] | string>} Array of foldable ranges or error message
    */
-  private async handleGetFoldingRanges(args: Input<'getFoldingRanges'>, ctx: ServerContext): Promise<unknown> {
+  private async handleGetFoldingRanges(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
     const params = {
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
@@ -517,7 +550,7 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<DocumentHighlight[] | string>} Array of highlight ranges or error message
    */
-  private async handleGetHighlights(args: Input<'getHighlights'>, ctx: ServerContext): Promise<unknown> {
+  private async handleGetHighlights(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
     const target = await this.getTarget(args, ctx.mcpReq.signal);
     if (typeof target === 'string') {
       return target;
@@ -606,8 +639,8 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<InlayHint | string>} Resolved inlay hint with full details or error message
    */
-  private async handleGetInlayHint(args: Input<'getInlayHint'>, ctx: ServerContext): Promise<unknown> {
-    return await this.client.sendServerRequest(args.file_path, InlayHintResolveRequest.method, args.item, ctx.mcpReq.signal);
+  private async handleGetInlayHint(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
+    return await this.client.sendServerRequest(args.file_path, InlayHintResolveRequest.method, this.getItem(args), ctx.mcpReq.signal);
   }
 
   /**
@@ -644,8 +677,8 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<DocumentLink | string>} Resolved document link with target or error message
    */
-  private async handleGetLinkResolves(args: Input<'getLinkResolves'>, ctx: ServerContext): Promise<unknown> {
-    return await this.client.sendServerRequest(args.file_path, DocumentLinkResolveRequest.method, args.item, ctx.mcpReq.signal);
+  private async handleGetLinkResolves(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
+    return await this.client.sendServerRequest(args.file_path, DocumentLinkResolveRequest.method, this.getItem(args), ctx.mcpReq.signal);
   }
 
   /**
@@ -659,7 +692,7 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<LinkedEditingRanges | string>} Linked editing ranges or error message
    */
-  private async handleGetLinkedEditingRange(args: Input<'getLinkedEditingRange'>, ctx: ServerContext): Promise<unknown> {
+  private async handleGetLinkedEditingRange(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
     const target = await this.getTarget(args, ctx.mcpReq.signal);
     if (typeof target === 'string') {
       return target;
@@ -803,9 +836,9 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<CompletionItem | string>} Resolved completion item with full details or error message
    */
-  private async handleGetResolves(args: Input<'getResolves'>, ctx: ServerContext): Promise<unknown> {
+  private async handleGetResolves(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
     const params = {
-      ...args.item,
+      ...this.getItem(args),
       uri: Uri.fromPath(args.file_path)
     };
     return await this.client.sendServerRequest(args.file_path, CompletionResolveRequest.method, params, ctx.mcpReq.signal);
@@ -822,7 +855,7 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<SelectionRange[] | string>} Array of expanded selection ranges or error message
    */
-  private async handleGetSelectionRange(args: Input<'getSelectionRange'>, ctx: ServerContext): Promise<unknown> {
+  private async handleGetSelectionRange(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
     const target = await this.getTarget(args, ctx.mcpReq.signal);
     if (typeof target === 'string') {
       return target;
@@ -845,7 +878,7 @@ export class Mcp {
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
    * @returns {Promise<SemanticTokens | string>} Semantic token data or error message
    */
-  private async handleGetSemanticTokens(args: Input<'getSemanticTokens'>, ctx: ServerContext): Promise<unknown> {
+  private async handleGetSemanticTokens(args: Input<'getEditorFeature'>, ctx: ServerContext): Promise<unknown> {
     const params: SemanticTokensParams = {
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
@@ -1257,28 +1290,19 @@ export class Mcp {
   private registerAll(server: McpServer): void {
     server.registerTool('get_call_hierarchy', this.tool.getCallHierarchy(), this.guard('get_call_hierarchy', this.handleGetCallHierarchy.bind(this)));
     server.registerTool('get_code_actions', this.tool.getCodeActions(), this.guard('get_code_actions', this.handleGetCodeActions.bind(this)));
-    server.registerTool('get_code_resolves', this.tool.getCodeResolves(), this.guard('get_code_resolves', this.handleGetCodeResolves.bind(this)));
-    server.registerTool('get_colors', this.tool.getColors(), this.guard('get_colors', this.handleGetColors.bind(this)));
     server.registerTool('get_completions', this.tool.getCompletions(), this.guard('get_completions', this.handleGetCompletions.bind(this)));
     server.registerTool('get_diagnostics', this.tool.getDiagnostics(), this.guard('get_diagnostics', this.handleGetDiagnostics.bind(this)));
-    server.registerTool('get_folding_ranges', this.tool.getFoldingRanges(), this.guard('get_folding_ranges', this.handleGetFoldingRanges.bind(this)));
+    server.registerTool('get_editor_feature', this.tool.getEditorFeature(), this.guard('get_editor_feature', this.handleGetEditorFeature.bind(this)));
     server.registerTool('get_format', this.tool.getFormat(), this.guard('get_format', this.handleGetFormat.bind(this)));
-    server.registerTool('get_highlights', this.tool.getHighlights(), this.guard('get_highlights', this.handleGetHighlights.bind(this)));
     server.registerTool('get_hover', this.tool.getHover(), this.guard('get_hover', this.handleGetHover.bind(this)));
     server.registerTool('get_implementations', this.tool.getImplementations(), this.guard('get_implementations', this.handleGetImplementations.bind(this)));
     server.registerTool('get_incoming_calls', this.tool.getIncomingCalls(), this.guard('get_incoming_calls', this.handleGetIncomingCalls.bind(this)));
-    server.registerTool('get_inlay_hint', this.tool.getInlayHint(), this.guard('get_inlay_hint', this.handleGetInlayHint.bind(this)));
     server.registerTool('get_inlay_hints', this.tool.getInlayHints(), this.guard('get_inlay_hints', this.handleGetInlayHints.bind(this)));
-    server.registerTool('get_link_resolves', this.tool.getLinkResolves(), this.guard('get_link_resolves', this.handleGetLinkResolves.bind(this)));
-    server.registerTool('get_linked_editing_range', this.tool.getLinkedEditingRange(), this.guard('get_linked_editing_range', this.handleGetLinkedEditingRange.bind(this)));
     server.registerTool('get_links', this.tool.getLinks(), this.guard('get_links', this.handleGetLinks.bind(this)));
     server.registerTool('get_outgoing_calls', this.tool.getOutgoingCalls(), this.guard('get_outgoing_calls', this.handleGetOutgoingCalls.bind(this)));
     server.registerTool('get_project_files', this.tool.getProjectFiles(), this.guard('get_project_files', this.handleGetProjectFiles.bind(this)));
     server.registerTool('get_project_symbols', this.tool.getProjectSymbols(), this.guard('get_project_symbols', this.handleGetProjectSymbols.bind(this)));
     server.registerTool('get_range_format', this.tool.getRangeFormat(), this.guard('get_range_format', this.handleGetRangeFormat.bind(this)));
-    server.registerTool('get_resolves', this.tool.getResolves(), this.guard('get_resolves', this.handleGetResolves.bind(this)));
-    server.registerTool('get_selection_range', this.tool.getSelectionRange(), this.guard('get_selection_range', this.handleGetSelectionRange.bind(this)));
-    server.registerTool('get_semantic_tokens', this.tool.getSemanticTokens(), this.guard('get_semantic_tokens', this.handleGetSemanticTokens.bind(this)));
     server.registerTool('get_server_capabilities', this.tool.getServerCapabilities(), this.guard('get_server_capabilities', this.handleGetServerCapabilities.bind(this)));
     server.registerTool('get_server_projects', this.tool.getServerProjects(), this.guard('get_server_projects', this.handleGetServerProjects.bind(this)));
     server.registerTool('get_server_status', this.tool.getServerStatus(), this.guard('get_server_status', this.handleGetServerStatus.bind(this)));
