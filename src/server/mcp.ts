@@ -905,7 +905,7 @@ export class Mcp {
    */
   private async handleGetProjectFiles(args: Input<'getProjectFiles'>): Promise<unknown> {
     if (args.project !== this.client.getProjectId(args.language_id)) {
-      return `Language server '${args.language_id}' for project '${args.project}' is not running.`;
+      return this.client.notRunning(args.language_id, args.project);
     }
     const serverConfig = this.config.getServerConfig(args.language_id);
     const projectConfig = serverConfig.projects.find(id => id.name === args.project) as { name: string, path: string };
@@ -935,7 +935,7 @@ export class Mcp {
   private async handleGetProjectSymbols(args: Input<'getProjectSymbols'>, ctx: ServerContext): Promise<unknown> {
     const timer = Date.now();
     if (args.project !== this.client.getProjectId(args.language_id)) {
-      return `Language server '${args.language_id}' for project '${args.project}' is not running.`;
+      return this.client.notRunning(args.language_id, args.project);
     }
     await this.client.loadProjectFiles(args.language_id, args.project, args.timeout);
     const params: WorkspaceSymbolParams = { query: args.query ?? this.query };
@@ -1025,10 +1025,10 @@ export class Mcp {
    */
   private async handleGetServerCapabilities(args: Input<'getServerCapabilities'>): Promise<unknown> {
     if (!this.config.hasServerConfig(args.language_id)) {
-      return `Language server '${args.language_id}' is not configured.`;
+      return this.client.notConfigured(args.language_id);
     }
     if (!this.client.isServerRunning(args.language_id)) {
-      return `Language server '${args.language_id}' is not running.`;
+      return this.client.notRunning(args.language_id);
     }
     const project = this.client.getProjectId(args.language_id);
     const capabilities = this.client.getServerCapabilities(args.language_id);
@@ -1051,10 +1051,10 @@ export class Mcp {
    */
   private async handleGetServerProjects(args: Input<'getServerProjects'>): Promise<unknown> {
     if (!this.config.hasServerConfig(args.language_id)) {
-      return `Language server '${args.language_id}' is not configured.`;
+      return this.client.notConfigured(args.language_id);
     }
     if (!this.client.isServerRunning(args.language_id)) {
-      return `Language server '${args.language_id}' is not running.`;
+      return this.client.notRunning(args.language_id);
     }
     const serverConfig = this.config.getServerConfig(args.language_id);
     const projects = serverConfig.projects.map(project => ({

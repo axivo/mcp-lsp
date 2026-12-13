@@ -158,11 +158,11 @@ export class Client {
   private checkConfig(languageId: string, project?: string): { config: { server: ReturnType<Config['getServerConfig']>; project: ProjectConfig } } | Response {
     const serverConfig = this.config.getServerConfig(languageId);
     if (!serverConfig.command) {
-      return this.response(`Language server '${languageId}' is not configured.`);
+      return this.response(this.notConfigured(languageId));
     }
     const projectConfig = project ? serverConfig.projects.find(id => id.name === project) : serverConfig.projects[0];
     if (!projectConfig) {
-      return this.response(`Project '${project}' not found in '${languageId}' language server configuration.`);
+      return this.response(`Project '${project}' not found in '${languageId}' language server configuration: its projects are ${serverConfig.projects.map((item) => `'${item.name}'`).join(', ')}.`);
     }
     return { config: { server: serverConfig, project: projectConfig } };
   }
@@ -1099,7 +1099,7 @@ export class Client {
     }
     const { config } = result;
     if (!this.connections.has(project)) {
-      return this.response(`Language server '${languageId}' is not started for '${project}' project.`);
+      return this.response(this.notRunning(languageId, project));
     }
     const projectFiles = await this.getProjectFiles(languageId, project);
     if (!projectFiles) {
@@ -1153,6 +1153,37 @@ export class Client {
       result.data = data;
     }
     return result;
+  }
+
+  /**
+   * Says that a language is not configured, naming the ones that are
+   *
+   * The bridge's own errors end with what to do next, because the agent
+   * reading them has only the tools to go on. Errors a language server sends
+   * stay as it wrote them.
+   *
+   * @param {string} languageId - Language asked for
+   * @returns {string} One sentence
+   */
+  notConfigured(languageId: string): string {
+    const languages = this.config.getServers();
+    return `Language server '${languageId}' is not configured: ${languages.length ? `the configured languages are ${languages.map((id) => `'${id}'`).join(', ')}` : 'no language is configured'}.`;
+  }
+
+  /**
+   * Says that a language server or one of its projects is not running, and which tool starts it
+   *
+   * @param {string} languageId - Language asked for
+   * @param {string} [project] - Project asked for
+   * @returns {string} One sentence
+   */
+  notRunning(languageId: string, project?: string): string {
+    const running = this.projectId.get(languageId);
+    if (project && running && running !== project) {
+      return `Language server '${languageId}' for project '${project}' is not running: it runs project '${running}', and restart_server with project '${project}' switches it.`;
+    }
+    const subject = project ? `Language server '${languageId}' for project '${project}'` : `Language server '${languageId}'`;
+    return `${subject} is not running: start_server with language_id '${languageId}'${project ? ` and project '${project}'` : ''} starts it.`;
   }
 
   /**
@@ -1227,11 +1258,12 @@ export class Client {
    */
   async sendRequest(languageId: string, project: string, method: string, params: unknown, signal?: AbortSignal, counted: boolean = true): Promise<unknown> {
     if (counted && !this.checkRateLimit(languageId)) {
-      return this.response(`Rate limit exceeded for '${languageId}' language server.`);
+      const { rateLimitMaxRequests, rateLimitWindowMs } = this.config.getServerConfig(languageId).settings;
+      return this.response(`Rate limit exceeded for '${languageId}' language server: it takes ${rateLimitMaxRequests} requests every ${rateLimitWindowMs / 1000} seconds, so ask again in a moment.`);
     }
     const serverConnection = this.connections.get(project);
     if (!serverConnection || !serverConnection.process.stdin) {
-      return this.response(`Language server '${project}' is not running.`);
+      return this.response(this.notRunning(languageId, project));
     }
     if (signal?.aborted) {
       return this.response(`Request cancelled for '${method}' method.`);
@@ -1320,7 +1352,7 @@ export class Client {
     const { config } = result;
     if (this.projectId.has(languageId)) {
       const runningProject = this.projectId.get(languageId);
-      return this.response(`Language server '${languageId}' with '${runningProject}' project is already running.`);
+      return this.response(`Language server '${languageId}' with '${runningProject}' project is already running${config.project.name === runningProject ? '' : `: restart_server with project '${config.project.name}' switches it`}.`);
     }
     try {
       const logMessage = 'Server start initiated: spawning language server process';

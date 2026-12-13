@@ -72,7 +72,7 @@ export class Notes {
     }
     const project = this.client.getProject(languageId);
     if (!project) {
-      return `Language server '${languageId}' is not running, start it with start_server first.`;
+      return this.client.notRunning(languageId);
     }
     if (name) {
       const found = filePath ? await this.symbols.resolve(resolve(filePath), name, signal) : await this.symbols.resolveName(languageId, name, signal);

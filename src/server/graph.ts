@@ -183,7 +183,7 @@ export class Graph {
   private async begin(languageId: string, signal?: AbortSignal, progress?: Progress): Promise<Walk | string> {
     const project = this.client.getProject(languageId);
     if (!project) {
-      return `Language server '${languageId}' is not running.`;
+      return this.client.notRunning(languageId);
     }
     const head = await this.runGit(project.path, ['rev-parse', 'HEAD']);
     const status = head ? await this.runGit(project.path, ['status', '--porcelain', '--untracked-files=no']) : undefined;

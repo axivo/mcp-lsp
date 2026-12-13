@@ -258,7 +258,7 @@ export class Symbols {
   async resolveName(languageId: string, name: string, signal?: AbortSignal): Promise<Target | string> {
     const project = this.client.getProject(languageId);
     if (!project) {
-      return `Language server '${languageId}' is not running.`;
+      return this.client.notRunning(languageId);
     }
     const query = name.split('.').at(-1) ?? name;
     const workspace = await this.client.sendRequest(languageId, project.name, WorkspaceSymbolRequest.method, { query }, signal);

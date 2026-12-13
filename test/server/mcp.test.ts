@@ -57,6 +57,25 @@ test('a call with no arguments reaches a tool whose inputs are all optional', as
   await peer.close();
 });
 
+test("the bridge's own errors say what to do next, a language server error stays as it wrote it", async () => {
+  const config = getConfig();
+  const logger = new Logger(config);
+  const client = new Client(config, logger, '');
+  const peer = await connect(new Mcp(client, config, logger, 250, '').createServer());
+  const text = async (name: string, args: Record<string, unknown>) => (await call(peer, name, args)).content[0]?.text;
+  try {
+    assert.equal(await text('get_server_capabilities', { language_id: 'typescript' }), "Language server 'typescript' is not running: start_server with language_id 'typescript' starts it.");
+    assert.equal(await text('get_server_capabilities', { language_id: 'cobol' }), "Language server 'cobol' is not configured: the configured languages are 'typescript'.");
+    assert.equal(await text('start_server', { language_id: 'typescript', project: 'nowhere' }), "Project 'nowhere' not found in 'typescript' language server configuration: its projects are 'fixture'.");
+    await call(peer, 'start_server', { language_id: 'typescript', project: 'fixture' });
+    assert.equal(await text('get_project_files', { language_id: 'typescript', project: 'other' }), "Language server 'typescript' for project 'other' is not running: it runs project 'fixture', and restart_server with project 'other' switches it.");
+    assert.match(await text('get_editor_feature', { feature: 'colors', file_path: join(project, 'greet.ts') }) ?? '', /^Request failed for 'textDocument\/documentColor' method: .*Unhandled method textDocument\/documentColor/);
+  } finally {
+    await client.stopServer('fixture');
+    await peer.close();
+  }
+});
+
 test('a message answers as plain text, as in 1.1.0', async () => {
   const peer = await connect(mcp.createServer());
   const result = await call(peer, 'stop_server', { language_id: 'typescript' });

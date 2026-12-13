@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The bridge's own errors end with what to do next: a language not configured names the configured ones, a project not found names the language's projects, a server not running names the `start_server` call that starts it or the `restart_server` call that switches its project, and a rate limit says how many requests it takes; errors a language server sends stay as it wrote them
 - **Breaking:** every tool answers readable text with the language server's answer as the protocol sent it in `structuredContent.result`, described by an `outputSchema` on each tool; 1.1.0 sent that answer as JSON text, a bridge `Response` stringified inside it, because tool results then had no structured part
 - A tool whose language server answers `null` says so in one sentence naming the tool and the place it asked about, with no guess at why, instead of the bare `null` 1.1.0 passed on
 - **Breaking:** lines and characters count from 1, in every input (`line`, `character`, `start_line`, `start_character`, `end_line`, `end_character`) and in every answer's text, raw answers included, so a line read in one answer is the line to pass to the next tool; 1.1.0 counted from 0 in both, as the protocol does, and the bridge converts at the language server
@@ -46,6 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A request to a project with no running server named the project as the language in its message
 - An imported or re-exported name is no longer counted as a second symbol: among several matches, one that its file's document symbols do not declare is left out, so `import { Store }` no longer makes `Store` ambiguous
 - A language server that exits while starting fails the start at once, naming its exit code and the last lines it wrote, instead of waiting for `timeoutMs`; a failed start no longer leaves the project looking started
 - A start that fails on a missing `tsserver.js`, as with TypeScript 7, names the `configuration.tsserver.path` fix
