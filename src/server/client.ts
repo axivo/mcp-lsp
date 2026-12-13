@@ -124,6 +124,7 @@ export class Client {
   private readonly execAsync = promisify(exec);
   private readonly readFileAsync = promisify(gracefulFs.readFile);
   private static readonly FallbackFilesLimit = 10;
+  private static readonly shutdownWaitMs = 5000;
 
   /**
    * Creates a new Client instance
@@ -743,6 +744,37 @@ export class Client {
   }
 
   /**
+   * Waits for a process to exit, up to a time limit
+   *
+   * Checks `exitCode` and `signalCode`, which Node.js sets only once the process
+   * has actually exited, unlike `killed`, which is set as soon as a signal is sent.
+   *
+   * @private
+   * @param {ChildProcess} child - Process to wait for
+   * @param {number} timeoutMs - Longest wait in milliseconds
+   * @returns {Promise<boolean>} True when the process exited within the time limit
+   */
+  private waitForExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return Promise.resolve(true);
+    }
+    return new Promise<boolean>((resolve) => {
+      const done = (exited: boolean) => {
+        clearTimeout(timer);
+        child.removeListener('exit', handleExit);
+        resolve(exited);
+      };
+      const handleExit = () => {
+        done(true);
+      };
+      const timer = setTimeout(() => {
+        done(false);
+      }, timeoutMs);
+      child.once('exit', handleExit);
+    });
+  }
+
+  /**
    * Gets the project name for a specific language ID
    * 
    * Retrieves the currently active project name associated with a language server.
@@ -1208,9 +1240,11 @@ export class Client {
   /**
    * Stops a specific language server process using graceful shutdown sequence
    * 
-   * Sends LSP shutdown request, waits for grace period, sends exit notification,
-   * disposes connection, terminates process with SIGTERM then SIGKILL if needed,
-   * and cleans up all associated tracking data.
+   * Sends LSP shutdown request and exit notification, then waits for the process
+   * to exit for the grace period. A process still running gets SIGTERM, and one
+   * still running a grace period later gets SIGKILL. The shutdown request and the
+   * wait after SIGKILL are bounded too, so a hung server never blocks the stop.
+   * All associated tracking data is then cleaned up.
    * 
    * @param {string} project - Project name identifying the server connection to stop
    * @returns {Promise<void>} Promise that resolves when complete shutdown and cleanup finish
@@ -1226,33 +1260,33 @@ export class Client {
       this.logger.log({ languageId, level: 'debug', message: logMessage });
     }
     if (languageId) {
-      const serverConfig = this.config.getServerConfig(languageId);
       try {
-        await serverConnection.connection.sendRequest(ShutdownRequest.method, {});
+        const tokenSource = new CancellationTokenSource();
+        const timer = setTimeout(() => tokenSource.cancel(), Client.shutdownWaitMs);
+        try {
+          await serverConnection.connection.sendRequest(ShutdownRequest.method, {}, tokenSource.token);
+        } finally {
+          clearTimeout(timer);
+          tokenSource.dispose();
+        }
         const logMessage = 'LSP ShutdownRequest completed: waiting for grace period';
         this.logger.log({ languageId, level: 'debug', message: logMessage });
       } catch (error) {
         const logMessage = `LSP ShutdownRequest failed: ${error}`;
         this.logger.log({ languageId, level: 'debug', message: logMessage });
       }
-      await new Promise(resolve => setTimeout(resolve, serverConfig.settings.shutdownGracePeriodMs));
       this.projectId.delete(languageId);
     }
     this.deleteProjectPath(project);
     serverConnection.connection.sendNotification(ExitNotification.method, {});
     serverConnection.connection.dispose();
-    if (!serverConnection.process.killed) {
+    const gracePeriod = languageId ? this.config.getServerConfig(languageId).settings.shutdownGracePeriodMs : Client.shutdownWaitMs;
+    if (!(await this.waitForExit(serverConnection.process, gracePeriod))) {
       serverConnection.process.kill('SIGTERM');
-      await new Promise<void>((resolve) => {
-        const handleExit = () => {
-          serverConnection.process.removeListener('exit', handleExit);
-          resolve();
-        };
-        serverConnection.process.on('exit', handleExit);
-      });
-    }
-    if (!serverConnection.process.killed) {
-      serverConnection.process.kill('SIGKILL');
+      if (!(await this.waitForExit(serverConnection.process, gracePeriod))) {
+        serverConnection.process.kill('SIGKILL');
+        await this.waitForExit(serverConnection.process, Client.shutdownWaitMs);
+      }
     }
     this.connections.delete(project);
     this.openedFiles.delete(project);

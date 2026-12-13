@@ -44,3 +44,25 @@ test('starting a server leaves alone another process that runs the same command'
     await once(decoy, 'exit');
   }
 });
+
+test('stopping a server that ignores SIGTERM ends it with SIGKILL', async () => {
+  const config = getConfig({ env: { FIXTURE_STUBBORN: '1' }, shutdownGracePeriodMs: 200 });
+  const client = new Client(config, new Logger(config), '');
+  const answer = await client.startServer('typescript', 'fixture');
+  const pid = (answer.data as { pid: number }).pid;
+  const started = Date.now();
+  await client.stopServer('fixture');
+  assert.equal(isRunning(pid), false);
+  assert.ok(Date.now() - started < 5000, 'the stop waited without a limit');
+  assert.equal(client.isServerRunning('typescript'), false);
+});
+
+test('stopping a server that exits on its own sends no signal', async () => {
+  const config = getConfig({ shutdownGracePeriodMs: 2000 });
+  const client = new Client(config, new Logger(config), '');
+  await client.startServer('typescript', 'fixture');
+  const child = (client as unknown as { connections: Map<string, { process: { signalCode: string | null; exitCode: number | null } }> }).connections.get('fixture')?.process;
+  await client.stopServer('fixture');
+  assert.equal(child?.exitCode, 0);
+  assert.equal(child?.signalCode, null);
+});
