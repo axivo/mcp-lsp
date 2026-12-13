@@ -29,10 +29,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SDK warnings written to stderr through the server logger
 - TypeScript 7 and Node.js module resolution
 - Locations answered as readable lines: path relative to the project, line counted from 1 and the code, ending with a `Checked:` line
-- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`, then 31 with `update` and 39 with the code graph tools
+- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`, then 31 with `update`, 39 with the code graph tools and 34 once the hierarchy round trips were folded
 - `get_format` renamed to `preview_format`, since it answers edits and changes no file
 - `get_range_format` renamed to `preview_range_format`, for the same reason
 - `get_symbol_renames` renamed to `preview_rename`, since it previews a rename
+- `get_type_hierarchy` walks supertypes, subtypes or both in one call, with `direction` and `depth`, answering readable lines
 - `get_inlay_hint` replaced by the `inlay_hint_resolve` feature of `get_editor_feature`, its name read as the plural `get_inlay_hints`
 
 ### Fixed
@@ -46,6 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
+- `get_call_hierarchy`, `get_incoming_calls` and `get_outgoing_calls`, covered by `get_impact`, `get_trace` and `get_symbol`
+- `get_subtypes` and `get_supertypes`, covered by `get_type_hierarchy`
 - `get_code_resolves`, `get_colors`, `get_folding_ranges`, `get_highlights`, `get_inlay_hint`, `get_link_resolves`, `get_linked_editing_range`, `get_resolves`, `get_selection_range` and `get_semantic_tokens` tools, now `get_editor_feature` features
 - `find-process` dependency
 

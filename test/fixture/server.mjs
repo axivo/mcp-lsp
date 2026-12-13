@@ -16,8 +16,9 @@
  * @license BSD-3-Clause
  */
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-jsonrpc/node.js';
 
 const connection = createMessageConnection(new StreamMessageReader(process.stdin), new StreamMessageWriter(process.stdout));
@@ -97,6 +98,25 @@ function getCalls(uri, from, to) {
 }
 
 /**
+ * Lists the classes of the files beside a document, read from disk, each with the class it extends
+ */
+function getClasses(uri) {
+  const folder = dirname(fileURLToPath(uri));
+  return readdirSync(folder).filter((name) => name.endsWith('.ts')).flatMap((name) => {
+    const file = pathToFileURL(join(folder, name)).href;
+    return getText(file).split('\n').flatMap((text, line) => {
+      const match = /\bclass\s+([A-Za-z_$][\w$]*)(?:\s+extends\s+([A-Za-z_$][\w$]*))?/.exec(text);
+      if (!match) {
+        return [];
+      }
+      const character = text.indexOf(match[1], match.index);
+      const range = { end: { character: character + match[1].length, line }, start: { character, line } };
+      return [{ base: match[2], item: { kind: 5, name: match[1], range, selectionRange: range, uri: file } }];
+    });
+  });
+}
+
+/**
  * Gets the word under a position
  */
 function getWord(uri, position) {
@@ -125,6 +145,7 @@ const initialize = ({
     hoverProvider: true,
     referencesProvider: true,
     textDocumentSync: 1,
+    typeHierarchyProvider: true,
     workspaceSymbolProvider: true
   },
   serverInfo: { name: 'fixture', version: '1.0.0' }
@@ -191,6 +212,16 @@ connection.onRequest('callHierarchy/outgoingCalls', (params) => {
   }
   return [...outgoing.values()];
 });
+connection.onRequest('textDocument/prepareTypeHierarchy', (params) => {
+  const word = getWord(params.textDocument.uri, params.position);
+  return getClasses(params.textDocument.uri).filter((entry) => entry.item.name === word).map((entry) => entry.item);
+});
+connection.onRequest('typeHierarchy/supertypes', (params) => {
+  const classes = getClasses(params.item.uri);
+  const base = classes.find((entry) => entry.item.name === params.item.name)?.base;
+  return classes.filter((entry) => entry.item.name === base).map((entry) => entry.item);
+});
+connection.onRequest('typeHierarchy/subtypes', (params) => getClasses(params.item.uri).filter((entry) => entry.base === params.item.name).map((entry) => entry.item));
 connection.onRequest('textDocument/formatting', (params) => [{ newText: JSON.stringify(params.options), range: { end: { character: 0, line: 0 }, start: { character: 0, line: 0 } } }]);
 connection.onRequest('textDocument/rangeFormatting', (params) => [{ newText: JSON.stringify(params.options), range: params.range }]);
 connection.onRequest('shutdown', () => null);

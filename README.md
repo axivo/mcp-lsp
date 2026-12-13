@@ -242,7 +242,7 @@ See the available [skills](.claude/skills) Claude can use for systematic develop
 > [!NOTE]
 > See the [CHANGELOG](CHANGELOG.md) for version history and release details.
 
-There are 39 tools. A tool shows only when the running language server has the capability it needs.
+There are 34 tools. A tool shows only when the running language server has the capability it needs.
 
 ### Server Management Tools
 
@@ -364,93 +364,68 @@ There are 39 tools. A tool shows only when the running language server has the c
 
 ### Navigation Tools
 
-23. **`get_call_hierarchy`**
+23. **`get_type_hierarchy`**
 
-    - Build call hierarchy showing caller and callee relationships
-    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
-
-24. **`get_incoming_calls`**
-
-    - Show all functions that call this symbol
-    - Inputs: `item`
-
-25. **`get_outgoing_calls`**
-
-    - Show all functions that this symbol calls
-    - Inputs: `item`
-
-26. **`get_type_hierarchy`**
-
-    - Build type hierarchy showing inheritance relationships
-    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
-
-27. **`get_supertypes`**
-
-    - Find all parent types that this type inherits from
-    - Inputs: `item`
-
-28. **`get_subtypes`**
-
-    - Find all subtypes that inherit from this type
-    - Inputs: `item`
+    - Show the types a type inherits from and the types that inherit from it, walked several levels
+    - Inputs: `character` (optional), `depth` (optional), `direction` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
 ### Code Intelligence Tools
 
-29. **`get_completions`**
+24. **`get_completions`**
 
     - Get completions and auto-suggestions at cursor position
     - Inputs: `character`, `file_path`, `limit` (optional), `line`, `offset` (optional)
 
-30. **`get_signature`**
+25. **`get_signature`**
 
     - Show function parameters and signature help at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-31. **`get_inlay_hints`**
+26. **`get_inlay_hints`**
 
     - Show inline type annotations and parameter hints in code range
     - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-32. **`get_diagnostics`**
+27. **`get_diagnostics`**
 
     - Get errors, warnings, and info messages from document
     - Inputs: `file_path`
 
-33. **`get_symbols`**
+28. **`get_symbols`**
 
     - List all symbols from document
     - Inputs: `file_path`, `limit` (optional), `offset` (optional)
 
-34. **`get_links`**
+29. **`get_links`**
 
     - Extract clickable links and references from document
     - Inputs: `file_path`
 
 ### Editor Tools
 
-35. **`get_editor_feature`**
+30. **`get_editor_feature`**
 
     - Run a language server feature made for code editors, such as folding ranges or resolving an item
     - Inputs: `character` (optional), `feature`, `file_path`, `item` (optional), `line` (optional), `symbol` (optional)
 
 ### Formatting & Editing Tools
 
-36. **`preview_format`**
+31. **`preview_format`**
 
     - Preview the edits that would format the entire document, without changing the file
     - Inputs: `file_path`
 
-37. **`preview_range_format`**
+32. **`preview_range_format`**
 
     - Preview the edits that would format a code range, without changing the file
     - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-38. **`get_code_actions`**
+33. **`get_code_actions`**
 
     - Get automated code fixes and refactoring suggestions at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-39. **`preview_rename`**
+34. **`preview_rename`**
 
     - Preview all locations that would be renamed with symbol, without changing any file
     - Inputs: `character` (optional), `file_path`, `line` (optional), `new_name`, `symbol` (optional)

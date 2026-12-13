@@ -34,7 +34,7 @@ const tool = new McpTool(limit, '') as unknown as Record<string, () => Config>;
 /**
  * Gets every tool definition of `McpTool`, by tool name
  *
- * A method name is the tool name in camelCase, `getCallHierarchy` for `get_call_hierarchy`.
+ * A method name is the tool name in camelCase, `getTypeHierarchy` for `get_type_hierarchy`.
  */
 function getTools(): Map<string, Config> {
   const tools = new Map<string, Config>();
@@ -50,8 +50,8 @@ function getTools(): Map<string, Config> {
 
 const tools = getTools();
 
-test('there are 39 tools, the names in the tool list', () => {
-  assert.equal(tools.size, 39);
+test('there are 34 tools, the names in the tool list', () => {
+  assert.equal(tools.size, 34);
   assert.deepEqual([...tools.keys()].sort(), baseline.map((row) => row.name));
 });
 
@@ -134,10 +134,13 @@ test('a required input refuses what 1.1.0 refused: missing, empty text, an empty
   assert.equal(completions.safeParse({ character: 0, file_path: '', line: 0 }).success, false);
   assert.equal(completions.safeParse({ character: 0, file_path: '/a.ts', line: 0 }).success, true);
   assert.equal(tools.get('get_hover')?.inputSchema.safeParse({ file_path: '/a.ts', symbol: '' }).success, false);
-  const incoming = tools.get('get_incoming_calls')?.inputSchema;
-  assert.ok(incoming);
-  assert.equal(incoming.safeParse({ item: {} }).success, false);
-  assert.equal(incoming.safeParse({ item: { name: 'greet', uri: 'file:///a.ts' } }).success, true);
+  const feature = tools.get('get_editor_feature')?.inputSchema;
+  assert.ok(feature);
+  assert.equal(feature.safeParse({ feature: 'inlay_hint_resolve', file_path: '/a.ts', item: {} }).success, false);
+  const hierarchy = tools.get('get_type_hierarchy')?.inputSchema;
+  assert.ok(hierarchy);
+  assert.equal(hierarchy.safeParse({ direction: 'up', file_path: '/a.ts', symbol: 'Greeter' }).success, false);
+  assert.equal(hierarchy.parse({ file_path: '/a.ts', symbol: 'Greeter' }).direction, 'both');
 });
 
 test('a position is a whole number from zero', () => {

@@ -67,37 +67,6 @@ export class McpTool {
   }
 
   /**
-   * Creates MCP tool for call hierarchy preparation
-   *
-   * Enables exploration of caller and callee relationships for functions and methods,
-   * supporting code navigation and dependency analysis.
-   *
-   * @returns {object} MCP tool definition for call hierarchy analysis
-   */
-  getCallHierarchy() {
-    return {
-      title: 'Call Hierarchy',
-      description: 'Build call hierarchy showing caller and callee relationships',
-      inputSchema: z.object({
-        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
-        file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
-        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      },
-      _meta: {
-        usage: [
-          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
-        ]
-      }
-    };
-  }
-
-  /**
    * Creates MCP tool that answers what a branch changes and what reaches the changed symbols
    *
    * @returns {object} MCP tool definition
@@ -330,7 +299,7 @@ export class McpTool {
       _meta: {
         usage: [
           'A reference that is not a call is listed as weak, like a type use or an import',
-          'Answers in one call what get_incoming_calls answered one level at a time'
+          'Answers in one call what a call hierarchy walk answered one level at a time'
         ]
       }
     };
@@ -363,29 +332,6 @@ export class McpTool {
         usage: [
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
         ]
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for call hierarchy incoming calls analysis
-   *
-   * Discovers all functions that call the specified symbol,
-   * enabling reverse dependency analysis and call graph exploration.
-   *
-   * @returns {object} MCP tool definition for incoming call analysis
-   */
-  getIncomingCalls() {
-    return {
-      title: 'Incoming Calls',
-      description: 'Show all functions that call this symbol',
-      inputSchema: z.object({
-        item: McpTool.item.describe('Call hierarchy item from get_call_hierarchy tool')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
       }
     };
   }
@@ -437,29 +383,6 @@ export class McpTool {
       description: 'Extract clickable links and references from document',
       inputSchema: z.object({
         file_path: z.string().min(1).describe('Path to the project file')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for call hierarchy outgoing calls analysis
-   *
-   * Discovers all functions called by the specified symbol,
-   * enabling dependency analysis and call graph exploration.
-   *
-   * @returns {object} MCP tool definition for outgoing call analysis
-   */
-  getOutgoingCalls() {
-    return {
-      title: 'Outgoing Calls',
-      description: 'Show all functions that this symbol calls',
-      inputSchema: z.object({
-        item: McpTool.item.describe('Call hierarchy item from get_call_hierarchy tool')
       }),
       annotations: {
         readOnlyHint: true,
@@ -658,52 +581,6 @@ export class McpTool {
         usage: [
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
         ]
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for type hierarchy subtype discovery
-   *
-   * Finds all derived classes and implementing types that inherit
-   * from the specified type for inheritance analysis.
-   *
-   * @returns {object} MCP tool definition for subtype discovery
-   */
-  getSubtypes() {
-    return {
-      title: 'Subtypes',
-      description: 'Find all subtypes that inherit from this type',
-      inputSchema: z.object({
-        item: McpTool.item.describe('Type hierarchy item from get_type_hierarchy tool')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for type hierarchy supertype discovery
-   *
-   * Finds all base classes and implemented interfaces that the
-   * specified type inherits from for inheritance analysis.
-   *
-   * @returns {object} MCP tool definition for supertype discovery
-   */
-  getSupertypes() {
-    return {
-      title: 'Supertypes',
-      description: 'Find all parent types that this type inherits from',
-      inputSchema: z.object({
-        item: McpTool.item.describe('Type hierarchy item from get_type_hierarchy tool')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
       }
     };
   }
@@ -919,19 +796,21 @@ export class McpTool {
   }
 
   /**
-   * Creates MCP tool for type hierarchy analysis
+   * Creates MCP tool for the type hierarchy of a symbol
    *
-   * Builds type hierarchy structure showing inheritance relationships
-   * for object-oriented programming navigation and analysis.
+   * Prepares the type hierarchy and walks its supertypes, its subtypes or
+   * both in the same call, so no item travels back and forth.
    *
-   * @returns {object} MCP tool definition for type hierarchy preparation
+   * @returns {object} MCP tool definition for the type hierarchy
    */
   getTypeHierarchy() {
     return {
       title: 'Type Hierarchy',
-      description: 'Build type hierarchy showing inheritance relationships',
+      description: 'Show the types a type inherits from and the types that inherit from it, walked several levels',
       inputSchema: z.object({
         character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
+        depth: z.number().int().min(1).max(5).default(1).describe('Levels to walk in each direction, 1 unless set, 5 at most'),
+        direction: z.enum(['both', 'subtypes', 'supertypes']).default('both').describe('Walk the supertypes, the subtypes or both, both unless set'),
         file_path: z.string().min(1).describe('Path to the project file'),
         line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
@@ -943,12 +822,12 @@ export class McpTool {
       },
       _meta: {
         usage: [
+          'Answers in one call what get_subtypes and get_supertypes answered one item at a time',
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
         ]
       }
     };
   }
-
   /**
    * Creates MCP tool for document formatting
    *

@@ -79,15 +79,15 @@ describe('graph tools', () => {
 
   it('get_overview describes each file and which file imports which', async () => {
     const overview = await ask('get_overview', {});
-    assert.match(overview, /^Project 'fixture', 4 files, \d+ lines in the 4 described:$/m);
+    assert.match(overview, /^Project 'fixture', 5 files, \d+ lines in the 5 described:$/m);
     assert.match(overview, /^index\.ts \(8 lines\): fixture, welcome$/m);
-    assert.match(overview, /^Imports between files:\ngreet\.spec\.ts imports index\.ts\nindex\.ts imports greet\.ts\nwith space #1\/util\.ts imports greet\.ts$/m);
+    assert.match(overview, /^Imports between files:\ngreet\.spec\.ts imports index\.ts\nindex\.ts imports greet\.ts\npolite\.ts imports greet\.ts\nwith space #1\/util\.ts imports greet\.ts$/m);
   });
 
   it('get_hotspots counts importers and references, with no scores', async () => {
     const hotspots = await ask('get_hotspots', {});
-    assert.match(hotspots, /^greet\.ts: imported by 2 files$/m);
-    assert.match(hotspots, /^greet\.ts:1: greet, \d+ references in 3 files$/m);
+    assert.match(hotspots, /^greet\.ts: imported by 3 files$/m);
+    assert.match(hotspots, /^greet\.ts:1: greet, \d+ references in 4 files$/m);
   });
 
   it('get_changes lists changed symbols with their callers, and new files, and stops caching on a dirty tree', async () => {

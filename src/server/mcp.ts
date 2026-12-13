@@ -9,13 +9,6 @@
 import { McpServer, type ServerContext } from '@modelcontextprotocol/server';
 import { relative, resolve } from 'node:path';
 import {
-  CallHierarchyIncomingCallsParams,
-  CallHierarchyIncomingCallsRequest,
-  CallHierarchyItem,
-  CallHierarchyOutgoingCallsParams,
-  CallHierarchyOutgoingCallsRequest,
-  CallHierarchyPrepareParams,
-  CallHierarchyPrepareRequest,
   CodeActionParams,
   CodeActionRequest,
   CodeActionResolveRequest,
@@ -53,9 +46,7 @@ import {
   TypeHierarchyItem,
   TypeHierarchyPrepareParams,
   TypeHierarchyPrepareRequest,
-  TypeHierarchySubtypesParams,
   TypeHierarchySubtypesRequest,
-  TypeHierarchySupertypesParams,
   TypeHierarchySupertypesRequest,
   WorkspaceSymbolParams,
   WorkspaceSymbolRequest
@@ -171,7 +162,6 @@ export class Mcp {
    */
   private static readonly tools: Record<string, { capability: string; method: ToolName }> = {
     find_symbol: { capability: 'workspaceSymbolProvider', method: 'findSymbol' },
-    get_call_hierarchy: { capability: 'callHierarchyProvider', method: 'getCallHierarchy' },
     get_changes: { capability: 'documentSymbolProvider', method: 'getChanges' },
     get_code_actions: { capability: 'codeActionProvider', method: 'getCodeActions' },
     get_completions: { capability: 'completionProvider', method: 'getCompletions' },
@@ -181,10 +171,8 @@ export class Mcp {
     get_hover: { capability: 'hoverProvider', method: 'getHover' },
     get_impact: { capability: 'referencesProvider', method: 'getImpact' },
     get_implementations: { capability: 'implementationProvider', method: 'getImplementations' },
-    get_incoming_calls: { capability: 'callHierarchyProvider', method: 'getIncomingCalls' },
     get_inlay_hints: { capability: 'inlayHintProvider', method: 'getInlayHints' },
     get_links: { capability: 'documentLinkProvider', method: 'getLinks' },
-    get_outgoing_calls: { capability: 'callHierarchyProvider', method: 'getOutgoingCalls' },
     get_overview: { capability: 'documentSymbolProvider', method: 'getOverview' },
     get_project_files: { capability: 'serverOperations', method: 'getProjectFiles' },
     get_project_symbols: { capability: 'workspaceSymbolProvider', method: 'getProjectSymbols' },
@@ -192,8 +180,6 @@ export class Mcp {
     get_server_projects: { capability: 'serverOperations', method: 'getServerProjects' },
     get_server_status: { capability: 'serverOperations', method: 'getServerStatus' },
     get_signature: { capability: 'signatureHelpProvider', method: 'getSignature' },
-    get_subtypes: { capability: 'typeHierarchyProvider', method: 'getSubtypes' },
-    get_supertypes: { capability: 'typeHierarchyProvider', method: 'getSupertypes' },
     get_symbol: { capability: 'workspaceSymbolProvider', method: 'getSymbol' },
     get_symbol_definitions: { capability: 'definitionProvider', method: 'getSymbolDefinitions' },
     get_symbol_references: { capability: 'referencesProvider', method: 'getSymbolReferences' },
@@ -401,28 +387,6 @@ export class Mcp {
    */
   private async handleFindSymbol(args: Input<'findSymbol'>, ctx: ServerContext): Promise<unknown> {
     return await this.graph.find(args.language_id, args.query, ctx.mcpReq.signal);
-  }
-
-  /**
-   * Prepares call hierarchy for symbol at cursor position
-   *
-   * Initiates call hierarchy analysis to enable caller/callee relationship exploration.
-   *
-   * @private
-   * @param {object} args - Position and file context for hierarchy preparation
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<CallHierarchyItem[] | string>} Array of call hierarchy items or error message
-   */
-  private async handleGetCallHierarchy(args: Input<'getCallHierarchy'>, ctx: ServerContext): Promise<unknown> {
-    const target = await this.getTarget(args, ctx.mcpReq.signal);
-    if (typeof target === 'string') {
-      return target;
-    }
-    const params: CallHierarchyPrepareParams = {
-      position: target.position,
-      textDocument: { uri: Uri.fromPath(target.file) }
-    };
-    return await this.client.sendServerRequest(target.file, CallHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -683,25 +647,6 @@ export class Mcp {
   }
 
   /**
-   * Retrieves all functions that call the specified symbol
-   *
-   * Analyzes call hierarchy to find all callers of a function or method,
-   * enabling reverse dependency analysis and code navigation.
-   *
-   * @private
-   * @param {object} args - Call hierarchy item to find callers for
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<CallHierarchyIncomingCall[] | string>} Array of incoming calls or error message
-   */
-  private async handleGetIncomingCalls(args: Input<'getIncomingCalls'>, ctx: ServerContext): Promise<unknown> {
-    const params: CallHierarchyIncomingCallsParams = {
-      item: args.item as unknown as CallHierarchyItem
-    };
-    const filePath = this.setFilePath(params.item);
-    return await this.client.sendServerRequest(filePath, CallHierarchyIncomingCallsRequest.method, params, ctx.mcpReq.signal);
-  }
-
-  /**
    * Resolves additional details for an inlay hint item
    *
    * Fetches complete information for inlay hints including tooltips,
@@ -793,25 +738,6 @@ export class Mcp {
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentLinkRequest.method, params, ctx.mcpReq.signal);
-  }
-
-  /**
-   * Retrieves all functions called by the specified symbol
-   *
-   * Analyzes call hierarchy to find all functions or methods called
-   * from the current symbol, enabling dependency analysis.
-   *
-   * @private
-   * @param {object} args - Call hierarchy item to find callees for
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<CallHierarchyOutgoingCall[] | string>} Array of outgoing calls or error message
-   */
-  private async handleGetOutgoingCalls(args: Input<'getOutgoingCalls'>, ctx: ServerContext): Promise<unknown> {
-    const params: CallHierarchyOutgoingCallsParams = {
-      item: args.item as unknown as CallHierarchyItem
-    };
-    const filePath = this.setFilePath(params.item);
-    return await this.client.sendServerRequest(filePath, CallHierarchyOutgoingCallsRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -1089,44 +1015,6 @@ export class Mcp {
   }
 
   /**
-   * Finds all subtypes that inherit from the specified type
-   *
-   * Analyzes type hierarchy to discover derived classes, implementing types,
-   * and subtypes for inheritance analysis and navigation.
-   *
-   * @private
-   * @param {object} args - Type hierarchy item to find subtypes for
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<TypeHierarchyItem[] | string>} Array of subtype items or error message
-   */
-  private async handleGetSubtypes(args: Input<'getSubtypes'>, ctx: ServerContext): Promise<unknown> {
-    const params: TypeHierarchySubtypesParams = {
-      item: args.item as unknown as TypeHierarchyItem
-    };
-    const filePath = this.setFilePath(params.item);
-    return await this.client.sendServerRequest(filePath, TypeHierarchySubtypesRequest.method, params, ctx.mcpReq.signal);
-  }
-
-  /**
-   * Finds all parent types that the specified type inherits from
-   *
-   * Analyzes type hierarchy to discover base classes, implemented interfaces,
-   * and supertypes for inheritance analysis and navigation.
-   *
-   * @private
-   * @param {object} args - Type hierarchy item to find supertypes for
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<TypeHierarchyItem[] | string>} Array of supertype items or error message
-   */
-  private async handleGetSupertypes(args: Input<'getSupertypes'>, ctx: ServerContext): Promise<unknown> {
-    const params: TypeHierarchySupertypesParams = {
-      item: args.item as unknown as TypeHierarchyItem
-    };
-    const filePath = this.setFilePath(params.item);
-    return await this.client.sendServerRequest(filePath, TypeHierarchySupertypesRequest.method, params, ctx.mcpReq.signal);
-  }
-
-  /**
    * Answers one card about a symbol
    *
    * @private
@@ -1264,15 +1152,15 @@ export class Mcp {
   }
 
   /**
-   * Builds type hierarchy showing inheritance relationships
+   * Answers the type hierarchy of a symbol, walking supertypes and subtypes
    *
-   * Prepares type hierarchy analysis to enable exploration of inheritance
-   * chains and type relationships in object-oriented code.
+   * Prepares the type hierarchy, then walks each direction asked for up to
+   * `depth` levels and writes each type as a readable line, indented by level.
    *
    * @private
-   * @param {object} args - Position and file context for type hierarchy preparation
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<TypeHierarchyItem[] | string>} Array of type hierarchy items or error message
+   * @param {object} args - Symbol or position, direction and depth
+   * @param {ServerContext} ctx - Request context, its signal cancels the language server requests
+   * @returns {Promise<string>} Readable lines ending with a `Checked:` line, or an error message
    */
   private async handleGetTypeHierarchy(args: Input<'getTypeHierarchy'>, ctx: ServerContext): Promise<unknown> {
     const target = await this.getTarget(args, ctx.mcpReq.signal);
@@ -1283,9 +1171,53 @@ export class Mcp {
       position: target.position,
       textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(target.file, TypeHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
+    const prepared = await this.client.sendServerRequest(target.file, TypeHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
+    const error = Answer.getError(prepared);
+    if (error !== undefined) {
+      return error;
+    }
+    const items = (Array.isArray(prepared) ? prepared : []) as TypeHierarchyItem[];
+    const project = this.client.getProjectRoot(target.file);
+    const place = (item: TypeHierarchyItem): string => {
+      const [found] = Answer.getPlaces({ range: item.selectionRange, uri: item.uri }, project?.path);
+      return found ? `${item.name} (${found.path}:${found.line})` : item.name;
+    };
+    if (!items.length) {
+      const file = project ? relative(project.path, resolve(target.file)) : target.file;
+      return `No type was found at ${file}:${target.position.line + 1}.\nChecked: type hierarchy of the symbol, 1 request`;
+    }
+    let asked = 1;
+    const lines: string[] = [];
+    const directions = args.direction === 'both' ? ['supertypes', 'subtypes'] as const : [args.direction];
+    for (const item of items) {
+      lines.push(`Type hierarchy of ${place(item)}:`);
+      for (const direction of directions) {
+        const method = direction === 'supertypes' ? TypeHierarchySupertypesRequest.method : TypeHierarchySubtypesRequest.method;
+        const found: string[] = [];
+        const seen = new Set<string>([`${item.uri}:${item.selectionRange.start.line}`]);
+        let level = [item];
+        for (let depth = 1; depth <= args.depth && level.length; depth++) {
+          const next: TypeHierarchyItem[] = [];
+          for (const parent of level) {
+            asked++;
+            const answer = await this.client.sendServerRequest(Uri.toPath(parent.uri), method, { item: parent }, ctx.mcpReq.signal, false);
+            for (const child of (Array.isArray(answer) ? answer : []) as TypeHierarchyItem[]) {
+              const key = `${child.uri}:${child.selectionRange.start.line}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                next.push(child);
+                found.push(`${'  '.repeat(depth)}${place(child)}`);
+              }
+            }
+          }
+          level = next;
+        }
+        lines.push(found.length ? `${direction === 'supertypes' ? 'Supertypes' : 'Subtypes'}, ${found.length}:` : `No ${direction} within ${args.depth} ${args.depth === 1 ? 'level' : 'levels'}.`, ...found);
+      }
+    }
+    lines.push(`Checked: ${directions.join(' and ')} up to ${args.depth} ${args.depth === 1 ? 'level' : 'levels'}, ${asked} ${asked === 1 ? 'request' : 'requests'}`);
+    return lines.join('\n');
   }
-
   /**
    * Formats entire document according to language server style rules
    *
@@ -1461,7 +1393,6 @@ export class Mcp {
    */
   private registerAll(server: McpServer): void {
     server.registerTool('find_symbol', this.tool.findSymbol(), this.guard('find_symbol', this.handleFindSymbol.bind(this)));
-    server.registerTool('get_call_hierarchy', this.tool.getCallHierarchy(), this.guard('get_call_hierarchy', this.handleGetCallHierarchy.bind(this)));
     server.registerTool('get_changes', this.tool.getChanges(), this.guard('get_changes', this.handleGetChanges.bind(this)));
     server.registerTool('get_code_actions', this.tool.getCodeActions(), this.guard('get_code_actions', this.handleGetCodeActions.bind(this)));
     server.registerTool('get_completions', this.tool.getCompletions(), this.guard('get_completions', this.handleGetCompletions.bind(this)));
@@ -1471,10 +1402,8 @@ export class Mcp {
     server.registerTool('get_hover', this.tool.getHover(), this.guard('get_hover', this.handleGetHover.bind(this)));
     server.registerTool('get_impact', this.tool.getImpact(), this.guard('get_impact', this.handleGetImpact.bind(this)));
     server.registerTool('get_implementations', this.tool.getImplementations(), this.guard('get_implementations', this.handleGetImplementations.bind(this)));
-    server.registerTool('get_incoming_calls', this.tool.getIncomingCalls(), this.guard('get_incoming_calls', this.handleGetIncomingCalls.bind(this)));
     server.registerTool('get_inlay_hints', this.tool.getInlayHints(), this.guard('get_inlay_hints', this.handleGetInlayHints.bind(this)));
     server.registerTool('get_links', this.tool.getLinks(), this.guard('get_links', this.handleGetLinks.bind(this)));
-    server.registerTool('get_outgoing_calls', this.tool.getOutgoingCalls(), this.guard('get_outgoing_calls', this.handleGetOutgoingCalls.bind(this)));
     server.registerTool('get_overview', this.tool.getOverview(), this.guard('get_overview', this.handleGetOverview.bind(this)));
     server.registerTool('get_project_files', this.tool.getProjectFiles(), this.guard('get_project_files', this.handleGetProjectFiles.bind(this)));
     server.registerTool('get_project_symbols', this.tool.getProjectSymbols(), this.guard('get_project_symbols', this.handleGetProjectSymbols.bind(this)));
@@ -1482,8 +1411,6 @@ export class Mcp {
     server.registerTool('get_server_projects', this.tool.getServerProjects(), this.guard('get_server_projects', this.handleGetServerProjects.bind(this)));
     server.registerTool('get_server_status', this.tool.getServerStatus(), this.guard('get_server_status', this.handleGetServerStatus.bind(this)));
     server.registerTool('get_signature', this.tool.getSignature(), this.guard('get_signature', this.handleGetSignature.bind(this)));
-    server.registerTool('get_subtypes', this.tool.getSubtypes(), this.guard('get_subtypes', this.handleGetSubtypes.bind(this)));
-    server.registerTool('get_supertypes', this.tool.getSupertypes(), this.guard('get_supertypes', this.handleGetSupertypes.bind(this)));
     server.registerTool('get_symbol', this.tool.getSymbol(), this.guard('get_symbol', this.handleGetSymbol.bind(this)));
     server.registerTool('get_symbol_definitions', this.tool.getSymbolDefinitions(), this.guard('get_symbol_definitions', this.handleGetSymbolDefinitions.bind(this)));
     server.registerTool('get_symbol_references', this.tool.getSymbolReferences(), this.guard('get_symbol_references', this.handleGetSymbolReferences.bind(this)));
