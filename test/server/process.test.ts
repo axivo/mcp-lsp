@@ -45,6 +45,20 @@ test('starting a server leaves alone another process that runs the same command'
   }
 });
 
+test('a started server keeps running past the time limit of its start', async () => {
+  const config = getConfig({ timeoutMs: 1500 });
+  const client = new Client(config, new Logger(config), '');
+  const answer = await client.startServer('typescript', 'fixture');
+  const pid = (answer.data as { pid: number }).pid;
+  try {
+    await new Promise((done) => setTimeout(done, 2500));
+    assert.ok(isRunning(pid), 'the server was killed when the start time limit passed');
+    assert.equal(client.isServerRunning('typescript'), true);
+  } finally {
+    await client.stopServer('fixture');
+  }
+});
+
 test('stopping a server that ignores SIGTERM ends it with SIGKILL', async () => {
   const config = getConfig({ env: { FIXTURE_STUBBORN: '1' }, shutdownGracePeriodMs: 200 });
   const client = new Client(config, new Logger(config), '');

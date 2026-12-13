@@ -20,6 +20,7 @@ type Options = {
   path?: string;
   preferences?: { insertSpaces?: boolean; tabSize?: number };
   shutdownGracePeriodMs?: number;
+  timeoutMs?: number;
 };
 type Peer = {
   close: () => Promise<void>;
@@ -53,7 +54,7 @@ export function getConfigFile(options: Options = {}): string {
         env: options.env ?? {},
         extensions: ['.ts'],
         projects: [{ name: 'fixture', path: options.path ?? project, ...(options.preferences ? { preferences: options.preferences } : {}) }],
-        settings: { loggingLevel: 'emergency', shutdownGracePeriodMs: options.shutdownGracePeriodMs ?? 10, timeoutMs: 10000 }
+        settings: { loggingLevel: 'emergency', shutdownGracePeriodMs: options.shutdownGracePeriodMs ?? 10, timeoutMs: options.timeoutMs ?? 10000 }
       }
     }
   }));

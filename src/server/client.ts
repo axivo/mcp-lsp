@@ -463,8 +463,9 @@ export class Client {
       workspaceFolders
     };
     const tokenSource = new CancellationTokenSource();
+    let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<InitializeResult>((_, reject) => {
-      setTimeout(() => {
+      timer = setTimeout(() => {
         tokenSource.cancel();
         if (!serverConnection.process.killed) {
           serverConnection.process.kill('SIGKILL');
@@ -521,6 +522,7 @@ export class Client {
         serverConnection.initialized = false;
       }
     } finally {
+      clearTimeout(timer);
       tokenSource.dispose();
     }
   }
