@@ -262,6 +262,8 @@ Long walks, `get_impact`, `get_trace`, `get_tests`, `get_overview`, `get_hotspot
 
 ## MCP Tools
 
+Lines and characters count from 1, in the inputs and in every answer, as an editor shows them. The bridge converts them to and from the protocol, which counts from 0.
+
 > [!NOTE]
 > See the [CHANGELOG](CHANGELOG.md) for version history and release details.
 

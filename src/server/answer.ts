@@ -43,6 +43,8 @@ type LspLocation = {
  * @class Answer
  */
 export class Answer {
+  private static readonly rangeKeys = new Set(['endCharacter', 'endLine', 'startCharacter', 'startLine']);
+
   /**
    * Reads the lines of each file once, while one answer is built
    *
@@ -114,6 +116,54 @@ export class Answer {
       }
     }
     return places;
+  }
+
+  /**
+   * Counts the positions of a language server answer from 1, as every answer of the bridge does
+   *
+   * The protocol counts lines and characters from 0, and the readable answers
+   * and the tool inputs count them from 1. Every `{ line, character }`
+   * position and every `startLine`, `endLine`, `startCharacter` and
+   * `endCharacter` of a folding range is moved by one, in a copy, so a line read
+   * in one answer can be passed as it is to the next tool.
+   *
+   * @static
+   * @param {unknown} value - Answer as the language server sent it
+   * @returns {unknown} A copy with its positions counted from 1
+   */
+  static fromOne(value: unknown): unknown {
+    if (Array.isArray(value)) {
+      return value.map((item) => Answer.fromOne(item));
+    }
+    if (!value || typeof value !== 'object') {
+      return value;
+    }
+    const entries = Object.entries(value as Record<string, unknown>);
+    const position = typeof (value as { line?: unknown }).line === 'number' && typeof (value as { character?: unknown }).character === 'number';
+    return Object.fromEntries(entries.map(([key, inner]) => {
+      if (typeof inner === 'number' && (position ? key === 'line' || key === 'character' : Answer.rangeKeys.has(key))) {
+        return [key, inner + 1];
+      }
+      return [key, Answer.fromOne(inner)];
+    }));
+  }
+
+  /**
+   * Gets the word at a position of a file, to name what a hover is about
+   *
+   * @static
+   * @param {string} file - File to read
+   * @param {{ character: number; line: number }} position - Position counted from 0
+   * @returns {string} The word, or an empty string when there is none or the file cannot be read
+   */
+  static getWord(file: string, position: { character: number; line: number }): string {
+    try {
+      const text = readFileSync(file, 'utf8').split(/\r?\n/)[position.line] ?? '';
+      const word = [...text.matchAll(/[\p{L}\p{N}_$]+/gu)].find((match) => match.index <= position.character && position.character <= match.index + match[0].length);
+      return word?.[0] ?? '';
+    } catch {
+      return '';
+    }
   }
 
   /**

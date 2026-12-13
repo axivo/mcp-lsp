@@ -352,12 +352,12 @@ export class Mcp {
       return await this.symbols.resolve(args.file_path, args.symbol, signal);
     }
     if (args.line !== undefined && args.character !== undefined) {
-      const position = { character: args.character, line: args.line };
+      const position = { character: args.character - 1, line: args.line - 1 };
       return { file: resolve(args.file_path), name: '', position, range: { end: position, start: position } };
     }
     if (args.start_line !== undefined && args.start_character !== undefined && args.end_line !== undefined && args.end_character !== undefined) {
-      const start = { character: args.start_character, line: args.start_line };
-      return { file: resolve(args.file_path), name: '', position: start, range: { end: { character: args.end_character, line: args.end_line }, start } };
+      const start = { character: args.start_character - 1, line: args.start_line - 1 };
+      return { file: resolve(args.file_path), name: '', position: start, range: { end: { character: args.end_character - 1, line: args.end_line - 1 }, start } };
     }
     const position = 'start_line' in args || 'end_line' in args ? '`start_line`, `start_character`, `end_line` and `end_character`' : 'both `line` and `character`';
     throw new TypeError(`Pass \`symbol\`, or ${position}`);
@@ -397,7 +397,7 @@ export class Mcp {
     return async (...args: A) => {
       try {
         const result = await handler(...args);
-        return { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result) }] };
+        return { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(Answer.fromOne(result)) }] };
       } catch (error) {
         const signal = (args[1] as ServerContext | undefined)?.mcpReq?.signal;
         if (signal?.aborted) {
@@ -505,7 +505,7 @@ export class Mcp {
   private async handleGetCompletions(args: Input<'getCompletions'>, ctx: ServerContext): Promise<unknown> {
     const timer = Date.now();
     const params: TextDocumentPositionParams = {
-      position: { character: args.character, line: args.line },
+      position: { character: args.character - 1, line: args.line - 1 },
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     const fullResult = await this.client.sendServerRequest(args.file_path, CompletionRequest.method, params, ctx.mcpReq.signal);
@@ -680,7 +680,7 @@ export class Mcp {
       start = target.position.line;
     }
     const noteLine = args.symbol ? await this.notes.line(target, ctx.mcpReq.signal) : undefined;
-    const lines = text ? [`${file}:${start + 1} ${args.symbol ?? target.name}`, text] : [`The language server has nothing to show at ${file}:${target.position.line + 1}.`];
+    const lines = text ? [[`${file}:${start + 1}`, args.symbol ?? Answer.getWord(target.file, target.position)].filter(Boolean).join(' '), text] : [`The language server has nothing to show at ${file}:${target.position.line + 1}.`];
     return [...lines, ...(noteLine ? [noteLine] : [])].join('\n');
   }
 

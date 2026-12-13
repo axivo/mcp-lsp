@@ -120,7 +120,7 @@ test('the defaults are in the schemas, so no handler injects them', () => {
   assert.deepEqual(parse('get_completions', { character: 1, file_path: '/a.ts', line: 2 }), { character: 1, file_path: '/a.ts', limit, line: 2, offset: 0 });
   assert.deepEqual(parse('get_project_files', { language_id: 'go', project: 'p' }), { language_id: 'go', limit, offset: 0, project: 'p' });
   assert.deepEqual(parse('get_project_symbols', { language_id: 'go', project: 'p' }), { language_id: 'go', limit, offset: 0, project: 'p', query: '' });
-  assert.deepEqual(parse('get_symbol_references', { character: 0, file_path: '/a.ts', line: 0 }), { character: 0, file_path: '/a.ts', include_declaration: true, line: 0 });
+  assert.deepEqual(parse('get_symbol_references', { character: 1, file_path: '/a.ts', line: 1 }), { character: 1, file_path: '/a.ts', include_declaration: true, line: 1 });
 });
 
 test('a tool whose inputs are all optional takes an empty call', () => {
@@ -131,8 +131,9 @@ test('a required input refuses what 1.1.0 refused: missing, empty text, an empty
   const completions = tools.get('get_completions')?.inputSchema;
   assert.ok(completions);
   assert.equal(completions.safeParse({ file_path: '/a.ts' }).success, false);
-  assert.equal(completions.safeParse({ character: 0, file_path: '', line: 0 }).success, false);
-  assert.equal(completions.safeParse({ character: 0, file_path: '/a.ts', line: 0 }).success, true);
+  assert.equal(completions.safeParse({ character: 1, file_path: '', line: 1 }).success, false);
+  assert.equal(completions.safeParse({ character: 1, file_path: '/a.ts', line: 1 }).success, true);
+  assert.equal(completions.safeParse({ character: 0, file_path: '/a.ts', line: 1 }).success, false, 'a character counts from 1');
   assert.equal(tools.get('get_hover')?.inputSchema.safeParse({ file_path: '/a.ts', symbol: '' }).success, false);
   const feature = tools.get('get_editor_feature')?.inputSchema;
   assert.ok(feature);
@@ -146,8 +147,8 @@ test('a required input refuses what 1.1.0 refused: missing, empty text, an empty
 test('a position is a whole number from zero', () => {
   const hover = tools.get('get_hover')?.inputSchema;
   assert.ok(hover);
-  assert.equal(hover.safeParse({ character: -1, file_path: '/a.ts', line: 0 }).success, false);
-  assert.equal(hover.safeParse({ character: 1.5, file_path: '/a.ts', line: 0 }).success, false);
+  assert.equal(hover.safeParse({ character: 0, file_path: '/a.ts', line: 1 }).success, false);
+  assert.equal(hover.safeParse({ character: 1.5, file_path: '/a.ts', line: 1 }).success, false);
 });
 
 test('a name says what happens: previews are named so, and the old names are gone', () => {

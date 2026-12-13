@@ -33,7 +33,7 @@ after(async () => {
 test('a symbol declared in the file is found by name', async () => {
   const result = await call(peer, 'get_symbol_references', { file_path: join(project, 'greet.ts'), symbol: 'greet' });
   const byName = result.content[0]?.text ?? '';
-  const byPosition = (await call(peer, 'get_symbol_references', { character: 16, file_path: join(project, 'greet.ts'), line: 0 })).content[0]?.text ?? '';
+  const byPosition = (await call(peer, 'get_symbol_references', { character: 17, file_path: join(project, 'greet.ts'), line: 1 })).content[0]?.text ?? '';
   assert.equal(byName, byPosition);
   assert.match(byName, /index\.ts:6: return greet\(name\);/);
 });

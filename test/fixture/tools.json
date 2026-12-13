@@ -49,7 +49,7 @@
     "description": "Get automated code fixes and refactoring suggestions at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -59,7 +59,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -78,7 +78,7 @@
     "description": "Get completions and auto-suggestions at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based)",
+        "description": "Character position (from 1)",
         "required": true,
         "type": "number"
       },
@@ -93,7 +93,7 @@
         "type": "number"
       },
       "line": {
-        "description": "Line number (zero-based)",
+        "description": "Line number (from 1)",
         "required": true,
         "type": "number"
       },
@@ -125,7 +125,7 @@
     "description": "Run a language server feature made for code editors, such as folding ranges or resolving an item",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -145,7 +145,7 @@
         "type": "object"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -186,7 +186,7 @@
     "description": "Show type information and documentation at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -196,7 +196,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -248,7 +248,7 @@
     "description": "Find all locations where interface or abstract method is implemented",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -258,7 +258,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -277,12 +277,12 @@
     "description": "Show inline type annotations and parameter hints in code range",
     "inputs": {
       "end_character": {
-        "description": "End character position (zero-based), instead of `symbol`",
+        "description": "End character position (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
       "end_line": {
-        "description": "End line number (zero-based), instead of `symbol`",
+        "description": "End line number (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -292,12 +292,12 @@
         "type": "string"
       },
       "start_character": {
-        "description": "Start character position (zero-based), instead of `symbol`",
+        "description": "Start character position (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
       "start_line": {
-        "description": "Start line number (zero-based), instead of `symbol`",
+        "description": "Start line number (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -480,7 +480,7 @@
     "description": "Show function parameters and signature help at cursor position",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -490,7 +490,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -534,7 +534,7 @@
     "description": "Navigate to where symbol is originally defined",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -544,7 +544,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -565,7 +565,7 @@
     "description": "Find all locations where symbol is used or referenced",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -580,7 +580,7 @@
         "type": "boolean"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -688,7 +688,7 @@
     "description": "Navigate to where symbol type is defined",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -698,7 +698,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -717,7 +717,7 @@
     "description": "Show the types a type inherits from and the types that inherit from it, walked several levels",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -737,7 +737,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -771,12 +771,12 @@
     "description": "Preview the edits that would format a code range, without changing the file",
     "inputs": {
       "end_character": {
-        "description": "End character position (zero-based), instead of `symbol`",
+        "description": "End character position (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
       "end_line": {
-        "description": "End line number (zero-based), instead of `symbol`",
+        "description": "End line number (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -786,12 +786,12 @@
         "type": "string"
       },
       "start_character": {
-        "description": "Start character position (zero-based), instead of `symbol`",
+        "description": "Start character position (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
       "start_line": {
-        "description": "Start line number (zero-based), instead of `symbol`",
+        "description": "Start line number (from 1), instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -811,7 +811,7 @@
     "description": "Preview all locations that would be renamed with symbol, without changing any file",
     "inputs": {
       "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "description": "Character position (from 1), with `line`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
@@ -821,7 +821,7 @@
         "type": "string"
       },
       "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "description": "Line number (from 1), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
       },
