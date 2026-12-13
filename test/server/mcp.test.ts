@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '../../dist/server/client.js';
+import { Reply } from '../../dist/server/answer.js';
 import { Config } from '../../dist/server/config.js';
 import { Logger } from '../../dist/server/logger.js';
 import { Mcp } from '../../dist/server/mcp.js';
@@ -25,15 +26,16 @@ const logger = new Logger(config);
 const client = new Client(config, logger, '');
 const mcp = new Mcp(client, config, logger, 250, '');
 
-test('createServer() registers the 37 tools of the tool list, each with a title and annotations', async () => {
+test('createServer() registers the 37 tools of the tool list, each with a title, annotations and an output schema', async () => {
   const peer = await connect(mcp.createServer());
   const answer = await peer.request('tools/list');
-  const tools = (answer.result as { tools: { annotations?: object; name: string; title?: string }[] }).tools;
+  const tools = (answer.result as { tools: { annotations?: object; name: string; outputSchema?: { properties?: Record<string, unknown> }; title?: string }[] }).tools;
   assert.equal(tools.length, 37);
   assert.deepEqual(tools.map((tool) => tool.name).sort(), baseline.map((row) => row.name));
   for (const tool of tools) {
     assert.ok(tool.title, tool.name);
     assert.ok(tool.annotations, tool.name);
+    assert.ok(tool.outputSchema?.properties?.result, tool.name);
   }
   await peer.close();
 });
@@ -84,10 +86,15 @@ test('the factory builds a fresh server each time, around the same client', () =
   assert.equal((mcp as unknown as { client: Client }).client, client);
 });
 
-test('guard() sends a message as it is, anything else as JSON, and names the tool of an error', async () => {
+test('guard() sends readable text, the raw answer as structuredContent, and names the tool of an error', async () => {
   const guard = (Mcp.prototype as unknown as { guard: (name: string, handler: (...args: unknown[]) => Promise<unknown>) => (...args: unknown[]) => Promise<ToolResult> }).guard;
-  assert.deepEqual(await guard('t', async () => 'plain')(), { content: [{ text: 'plain', type: 'text' }] });
-  assert.deepEqual(await guard('t', async () => ({ a: 1 }))(), { content: [{ text: '{"a":1}', type: 'text' }] });
+  assert.deepEqual(await guard('t', async () => 'plain')(), { content: [{ text: 'plain', type: 'text' }], structuredContent: {} });
+  assert.deepEqual(await guard('t', async () => ({ a: 1 }))(), { content: [{ text: '{"a":1}', type: 'text' }], structuredContent: { result: { a: 1 } } });
+  const position = { character: 0, line: 4 };
+  assert.deepEqual(await guard('t', async () => position)(), { content: [{ text: '{"character":1,"line":5}', type: 'text' }], structuredContent: { result: position } });
+  assert.deepEqual(await guard('t', async () => new Reply('Read it', [position]))(), { content: [{ text: 'Read it', type: 'text' }], structuredContent: { result: [position] } });
+  assert.deepEqual(await guard('t', async () => ({ content: [{ text: 'Page 1', type: 'text' }], data: { pid: 7 } }))(), { content: [{ text: 'Page 1\n{"pid":7}', type: 'text' }], structuredContent: { result: { pid: 7 } } });
+  assert.deepEqual(await guard('t', async () => ({ content: [{ text: 'Not running', type: 'text' }] }))(), { content: [{ text: 'Not running', type: 'text' }], structuredContent: {} });
   await assert.rejects(guard('get_hover', async () => {
     throw new Error('boom');
   })({}, { mcpReq: { signal: new AbortController().signal } }), /Tool 'get_hover' failed: boom/);

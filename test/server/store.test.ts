@@ -61,7 +61,7 @@ test('a started server is recorded with its project, another session server is l
   const peer = await connect(new Mcp(client, config, logger, 250, '', { missing: [], store: store.asStore() }).createServer());
   try {
     const started = await call(peer, 'start_server', { language_id: 'typescript', project: 'fixture' });
-    const pid = JSON.parse(started.content[0]?.text ?? '{}').data.pid as number;
+    const pid = (started.structuredContent?.result as { pid: number }).pid;
     assert.deepEqual(store.running.map((row) => row.pid).sort((a, b) => a - b), [process.pid, pid].sort((a, b) => a - b));
     assert.equal(await store.getDefault('typescript'), 'fixture');
     await call(peer, 'stop_server', { language_id: 'typescript' });

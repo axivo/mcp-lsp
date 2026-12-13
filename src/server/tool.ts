@@ -24,6 +24,12 @@ export class McpTool {
    * An item returned by an earlier tool, like a call hierarchy item, passed back as it came
    */
   private static readonly item = z.record(z.string(), z.unknown()).refine((item) => Object.keys(item).length > 0, 'Item is empty');
+  /**
+   * The structured part of every tool result, beside the readable text
+   */
+  private static readonly output = z.object({
+    result: z.unknown().optional().describe("The answer the text was written from: the language server's answer as the protocol sent it, positions counting from 0, or the bridge's own data for a tool that asks no language server. Left out when the text is a plain message.")
+  });
 
   /**
    * Creates a new McpTool instance with pagination configuration
@@ -52,6 +58,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         query: z.string().min(1).describe('Name to find, or `Container.name`')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -80,6 +87,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         limit: z.number().int().min(1).max(100).default(20).describe('Most changed symbols to walk, 20 unless set')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -112,6 +120,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -144,6 +153,7 @@ export class McpTool {
         line: z.number().int().positive().describe('Line number (from 1)'),
         offset: z.number().int().nonnegative().default(0).describe('Pagination offset for number of completions to skip')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -173,6 +183,7 @@ export class McpTool {
       inputSchema: z.object({
         file_path: z.string().min(1).describe('Path to the project file')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -202,6 +213,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -230,6 +242,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         limit: z.number().int().min(1).max(50).default(10).describe('Most files and symbols to list, 10 unless set')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -262,6 +275,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -292,6 +306,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         symbol: z.string().min(1).describe('Symbol name, or `Container.name` for a member')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -325,6 +340,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -358,6 +374,7 @@ export class McpTool {
         start_line: z.number().int().positive().optional().describe('Start line number (from 1), instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, its whole declaration is the range')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -386,6 +403,7 @@ export class McpTool {
       inputSchema: z.object({
         file_path: z.string().min(1).describe('Path to the project file')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -408,6 +426,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, leave out for the file or the project')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -436,6 +455,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         limit: z.number().int().min(1).max(1000).default(200).describe('Most files to describe, 200 unless set')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -468,6 +488,7 @@ export class McpTool {
         offset: z.number().int().nonnegative().default(0).describe('Pagination offset for number of files to skip'),
         project: z.string().min(1).describe('Project name to list files from')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -496,6 +517,7 @@ export class McpTool {
         query: z.string().default(this.query).describe('Symbol search query'),
         timeout: z.number().int().positive().optional().describe('Optional load timeout in milliseconds')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -524,6 +546,7 @@ export class McpTool {
       inputSchema: z.object({
         language_id: z.string().min(1).describe('Language identifier')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -554,6 +577,7 @@ export class McpTool {
       inputSchema: z.object({
         language_id: z.string().min(1).describe('Language identifier')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -577,6 +601,7 @@ export class McpTool {
       inputSchema: z.object({
         language_id: z.string().optional().describe('Optional language identifier')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -603,6 +628,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -630,6 +656,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         symbol: z.string().min(1).describe('Symbol name, or `Container.name` for a member')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -662,6 +689,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -696,6 +724,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -728,6 +757,7 @@ export class McpTool {
         limit: z.number().int().positive().default(this.limit).describe('Pagination limit for number of symbols to return'),
         offset: z.number().int().nonnegative().default(0).describe('Pagination offset for number of symbols to skip')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -751,6 +781,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         symbol: z.string().min(1).describe('Symbol name, or `Container.name` for a member')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -781,6 +812,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
         to: z.string().min(1).describe('Symbol to reach')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -813,6 +845,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -846,6 +879,7 @@ export class McpTool {
         line: z.number().int().positive().optional().describe('Line number (from 1), with `character`, instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -874,6 +908,7 @@ export class McpTool {
       inputSchema: z.object({
         file_path: z.string().min(1).describe('Path to the project file')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -907,6 +942,7 @@ export class McpTool {
         start_line: z.number().int().positive().optional().describe('Start line number (from 1), instead of `symbol`'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, its whole declaration is the range')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -940,6 +976,7 @@ export class McpTool {
         new_name: z.string().min(1).describe('New name for the symbol'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
@@ -969,6 +1006,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier'),
         project: z.string().min(1).describe('Project name to load')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -996,6 +1034,7 @@ export class McpTool {
         replaces: z.number().int().positive().optional().describe('Number of the note this one replaces, which is withdrawn'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, leave out for a file or project note')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -1029,6 +1068,7 @@ export class McpTool {
         language_id: z.string().min(1).describe('Language identifier'),
         project: z.string().optional().describe('Optional project name to load (default: first server language project)')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -1053,6 +1093,7 @@ export class McpTool {
       inputSchema: z.object({
         language_id: z.string().min(1).describe('Language identifier')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -1082,6 +1123,7 @@ export class McpTool {
         '- The import keeps what the database already has, and adds a checkout only when its path exists on this computer'
       ].join('\n'),
       inputSchema: z.object({}),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -1104,6 +1146,7 @@ export class McpTool {
         id: z.number().int().positive().describe('Number of the note, from get_notes'),
         language_id: z.string().min(1).describe('Language identifier of the running language server, whose project holds the note')
       }),
+      outputSchema: McpTool.output,
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,

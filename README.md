@@ -264,6 +264,8 @@ Long walks, `get_impact`, `get_trace`, `get_tests`, `get_overview`, `get_hotspot
 
 Lines and characters count from 1, in the inputs and in every answer, as an editor shows them. The bridge converts them to and from the protocol, which counts from 0.
 
+Every tool answers readable text, and beside it, as `structuredContent.result`, the answer the text was written from: the language server's answer as the protocol sent it, positions counting from 0, so a client can still read each language server's own shape. Each tool's `outputSchema` describes it. A plain message, like an error from the bridge, has nothing beside it.
+
 > [!NOTE]
 > See the [CHANGELOG](CHANGELOG.md) for version history and release details.
 

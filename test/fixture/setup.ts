@@ -28,7 +28,7 @@ type Peer = {
   notify: (method: string, params?: Record<string, unknown>) => Promise<void>;
   request: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 };
-type ToolResult = { content: { text: string; type: string }[]; isError?: boolean };
+type ToolResult = { content: { text: string; type: string }[]; isError?: boolean; structuredContent?: { result?: unknown } };
 
 /**
  * The fixture project, as an absolute path

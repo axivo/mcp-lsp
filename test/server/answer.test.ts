@@ -54,6 +54,8 @@ test('get_symbol_references answers each place in words, with a checked line', a
     assert.ok(lines.includes('index.ts:6: return greet(name);'));
     assert.ok(lines.includes('with space #1/util.ts:4: return greet(name).toUpperCase();'));
     assert.match(lines.at(-1) ?? '', /^Checked: references of the symbol at greet\.ts:1 in project 'fixture', \d+ locations in 4 files$/);
+    const raw = result.structuredContent?.result as { range: { start: { line: number } }; uri: string }[];
+    assert.ok(raw.some((place) => place.uri.endsWith('/greet.ts') && place.range.start.line === 0), 'the raw answer counts lines from 0, as the protocol does');
   } finally {
     await client.stopServer('fixture');
     await peer.close();

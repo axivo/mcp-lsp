@@ -298,7 +298,7 @@ describe('database', { skip }, () => {
       const peer = await connect(new Mcp(client, config, logger, 250, '', { missing: loaded.missing, store }).createServer());
       try {
         const started = await call(peer, 'start_server', { language_id: language, project });
-        const pid = JSON.parse(started.content[0]?.text ?? '{}').data.pid as number;
+        const pid = (started.structuredContent?.result as { pid: number }).pid;
         assert.deepEqual((await store.getRunning(language)).map((row) => row.pid).sort((a, b) => a - b), [process.pid, pid].sort((a, b) => a - b));
         assert.equal(await store.getDefault(language), project);
         await call(peer, 'stop_server', { language_id: language });

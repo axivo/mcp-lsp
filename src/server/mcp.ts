@@ -54,7 +54,7 @@ import {
   WorkspaceSymbolRequest
 } from 'vscode-languageserver-protocol';
 import { z } from 'zod';
-import { Answer } from './answer.js';
+import { Answer, Reply } from './answer.js';
 import { Client, Response } from './client.js';
 import { Config } from './config.js';
 import { Graph, type Progress } from './graph.js';
@@ -252,7 +252,7 @@ export class Mcp {
     const places = Answer.getPlaces(result, project?.path);
     const file = project ? relative(project.path, resolve(filePath)) : filePath;
     const where = project ? ` in project '${project.name}'` : '';
-    return Answer.write(places, `${what} of the symbol at ${file}:${line + 1}${where}`, none);
+    return new Reply(Answer.write(places, `${what} of the symbol at ${file}:${line + 1}${where}`, none), result);
   }
 
   /**
@@ -401,26 +401,41 @@ export class Mcp {
   }
 
   /**
-   * Wraps a tool handler so its answer is the text the agent reads
+   * Wraps a tool handler so its answer is readable text with the raw answer beside it
    *
-   * A handler returns an LSP answer, a `Response` or a plain message. A
-   * message is sent as it is and anything else as JSON, the same text the
-   * server answered before it moved to SDK v2. A thrown error becomes an
-   * `isError: true` result, and a call the client cancelled says so.
+   * 1.1.0 sent the language server's answer as JSON text, with a `Response`
+   * stringified inside it, because tool results then had no structured part.
+   * The text is now what the agent reads, lines counted from 1, and the answer
+   * as the protocol sent it goes in `structuredContent.result`, which every
+   * tool's `outputSchema` describes. A handler returns a `Reply`, a raw answer,
+   * a `Response` or a plain message; a message has nothing structured beside
+   * it. A thrown error becomes an `isError: true` result, and a call the client
+   * cancelled says so.
    *
    * @private
    * @param {string} name - Name of the tool
    * @param {Function} handler - Tool handler
    * @returns {Function} Handler with the same arguments, answering a tool result
    */
-  private guard<A extends unknown[]>(name: string, handler: (...args: A) => Promise<unknown>): (...args: A) => Promise<{ content: { text: string; type: 'text' }[] }> {
+  private guard<A extends unknown[]>(name: string, handler: (...args: A) => Promise<unknown>): (...args: A) => Promise<{ content: { text: string; type: 'text' }[]; structuredContent: { result?: unknown } }> {
+    const answer = (text: string, structured: { result?: unknown } = {}) => ({ content: [{ type: 'text' as const, text }], structuredContent: structured });
     return async (...args: A) => {
       try {
         const result = await handler(...args);
-        if (result === null || result === undefined) {
-          return { content: [{ type: 'text', text: this.getNothing(name, args[0]) }] };
+        if (result instanceof Reply) {
+          return answer(result.text, { result: result.result });
         }
-        return { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(Answer.fromOne(result)) }] };
+        if (result === null || result === undefined) {
+          return answer(this.getNothing(name, args[0]), { result: null });
+        }
+        if (typeof result === 'string') {
+          return answer(result);
+        }
+        if (Mcp.isResponse(result)) {
+          const text = result.content.map((item) => item.text).join('\n');
+          return result.data === undefined ? answer(text) : answer(`${text}\n${JSON.stringify(Answer.fromOne(result.data))}`, { result: result.data });
+        }
+        return answer(JSON.stringify(Answer.fromOne(result)), { result });
       } catch (error) {
         const signal = (args[1] as ServerContext | undefined)?.mcpReq?.signal;
         if (signal?.aborted) {
@@ -429,6 +444,23 @@ export class Mcp {
         throw new Error(`Tool '${name}' failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
     };
+  }
+
+  /**
+   * Tells a bridge `Response` from a language server answer
+   *
+   * @private
+   * @static
+   * @param {unknown} value - Handler result
+   * @returns {boolean} True for an object with only `content` text items and an optional `data`
+   */
+  private static isResponse(value: unknown): value is Response {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return false;
+    }
+    const keys = Object.keys(value);
+    const content = (value as { content?: unknown }).content;
+    return keys.every((key) => key === 'content' || key === 'data') && Array.isArray(content) && content.every((item) => (item as { type?: unknown })?.type === 'text' && typeof (item as { text?: unknown }).text === 'string');
   }
 
   /**
@@ -704,7 +736,7 @@ export class Mcp {
     }
     const noteLine = args.symbol ? await this.notes.line(target, ctx.mcpReq.signal) : undefined;
     const lines = text ? [[`${file}:${start + 1}`, args.symbol ?? Answer.getWord(target.file, target.position)].filter(Boolean).join(' '), text] : [`The language server has nothing to show at ${file}:${target.position.line + 1}.`];
-    return [...lines, ...(noteLine ? [noteLine] : [])].join('\n');
+    return new Reply([...lines, ...(noteLine ? [noteLine] : [])].join('\n'), result);
   }
 
   /**
@@ -1293,7 +1325,7 @@ export class Mcp {
     };
     if (!items.length) {
       const file = project ? relative(project.path, resolve(target.file)) : target.file;
-      return `No type was found at ${file}:${target.position.line + 1}.\nChecked: type hierarchy of the symbol, 1 request`;
+      return new Reply(`No type was found at ${file}:${target.position.line + 1}.\nChecked: type hierarchy of the symbol, 1 request`, prepared);
     }
     let asked = 1;
     const lines: string[] = [];
@@ -1325,7 +1357,7 @@ export class Mcp {
       }
     }
     lines.push(`Checked: ${directions.join(' and ')} up to ${args.depth} ${args.depth === 1 ? 'level' : 'levels'}, ${asked} ${asked === 1 ? 'request' : 'requests'}`);
-    return lines.join('\n');
+    return new Reply(lines.join('\n'), prepared);
   }
   /**
    * Formats entire document according to language server style rules

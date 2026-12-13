@@ -11,6 +11,23 @@ import { isAbsolute, relative } from 'node:path';
 import { Uri } from './uri.js';
 
 /**
+ * Readable text for the agent, with the language server's answer it was written from
+ *
+ * The text counts lines from 1 and leaves out what the agent rarely needs. The
+ * answer goes along as it came, as the tool result's `structuredContent`, for a
+ * client that wants the protocol's own shape.
+ *
+ * @class Reply
+ */
+export class Reply {
+  /**
+   * @param {string} text - Readable answer
+   * @param {unknown} result - Language server answer as the protocol sent it
+   */
+  constructor(readonly text: string, readonly result: unknown) {}
+}
+
+/**
  * A place in a file, as the answer shows it
  *
  * @property {string} code - The line of code, trimmed
