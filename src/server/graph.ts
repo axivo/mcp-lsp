@@ -727,7 +727,7 @@ export class Graph {
     const where = this.place(walk, Uri.fromPath(target.file), target.position.line);
     const lines = [`Impact of ${target.name}, defined at ${where}`];
     for (let level = 1; level <= levels; level++) {
-      const callers = result.callers.filter((caller) => caller.level === level);
+      const callers = result.callers.filter((caller) => caller.level === level).sort((left, right) => left.item.uri < right.item.uri ? -1 : left.item.uri > right.item.uri ? 1 : left.range.start.line - right.range.start.line);
       if (callers.length) {
         lines.push(`Level ${level}, ${callers.length} ${callers.length === 1 ? 'call' : 'calls'}:`);
         lines.push(...callers.map((caller) => `${this.place(walk, caller.item.uri, caller.range.start.line)} (in ${caller.item.name}, calls ${caller.via})`));
