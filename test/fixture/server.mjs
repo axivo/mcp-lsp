@@ -91,9 +91,9 @@ connection.onRequest('textDocument/references', (params) => {
   return locations;
 });
 connection.onRequest('textDocument/hover', async (params) => {
-  await connection.sendRequest('workspace/configuration', { items: [{ section: 'typescript' }, { section: 'formattingOptions' }] });
+  const settings = await connection.sendRequest('workspace/configuration', { items: [{ section: 'typescript.format' }, { section: 'missing' }] });
   const word = getWord(params.textDocument.uri, params.position);
-  return word ? { contents: { kind: 'markdown', value: `\`${word}\`` } } : null;
+  return word ? { contents: { kind: 'markdown', value: `\`${word}\` ${JSON.stringify(settings)}` } } : null;
 });
 connection.onRequest('shutdown', () => null);
 connection.onNotification('exit', () => {

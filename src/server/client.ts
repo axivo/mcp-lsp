@@ -232,13 +232,11 @@ export class Client {
       return this.response(`Language server '${languageId}' error: ${error}`);
     });
     const serverConfig = this.config.getServerConfig(languageId);
-    if (serverConfig.configuration && Object.keys(serverConfig.configuration).length) {
-      connection.onRequest(ConfigurationRequest.method, (params: ConfigurationParams) => {
-        const logMessage = 'ConfigurationRequest received: returning server configuration';
-        this.logger.log({ languageId, level: 'debug', message: logMessage });
-        return [serverConfig.configuration];
-      });
-    }
+    connection.onRequest(ConfigurationRequest.method, (params: ConfigurationParams) => {
+      const logMessage = `ConfigurationRequest received: answering ${params.items.length} configuration items`;
+      this.logger.log({ languageId, level: 'debug', message: logMessage });
+      return params.items.map((item) => this.getConfigurationSection(serverConfig.configuration ?? {}, item.section));
+    });
     connection.onRequest(ShowMessageRequest.method, (params: ShowMessageParams) => {
       const logMessage = 'ShowMessageRequest received and suppressed: returning null';
       this.logger.log({ languageId, level: 'debug', message: logMessage });
@@ -327,6 +325,33 @@ export class Client {
       }
     }
     return await fg(includePatterns, { cwd, absolute: true, onlyFiles: true, ignore: excludePatterns });
+  }
+
+  /**
+   * Finds the part of a language server's configuration that a configuration request names
+   *
+   * A language server asks for its settings with `workspace/configuration`, one item
+   * per section, such as `typescript` or `typescript.format`. Each item gets the
+   * matching part of the configuration in the settings file, the whole
+   * configuration when it names no section, or null when the settings have none.
+   *
+   * @private
+   * @param {Record<string, unknown>} configuration - Configuration of the language server from the settings file
+   * @param {string} [section] - Dotted section the server asks for
+   * @returns {unknown} Matching part of the configuration, or null
+   */
+  private getConfigurationSection(configuration: Record<string, unknown>, section?: string): unknown {
+    if (!section) {
+      return configuration;
+    }
+    let value: unknown = configuration;
+    for (const key of section.split('.')) {
+      if (typeof value !== 'object' || value === null || !(key in value)) {
+        return null;
+      }
+      value = (value as Record<string, unknown>)[key];
+    }
+    return value;
   }
 
   /**
