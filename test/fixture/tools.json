@@ -595,7 +595,9 @@
         "type": "string"
       }
     },
-    "usage": []
+    "usage": [
+      "Indents with the project `tabSize` and `insertSpaces` preferences, two spaces unless set"
+    ]
   },
   {
     "name": "preview_range_format",
@@ -633,6 +635,7 @@
       }
     },
     "usage": [
+      "Indents with the project `tabSize` and `insertSpaces` preferences, two spaces unless set",
       "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
     ]
   },

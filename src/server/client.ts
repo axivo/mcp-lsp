@@ -924,16 +924,16 @@ export class Client {
    * Gets the project of the running language server that handles a file
    *
    * @param {string} filePath - Absolute or relative path to the file
-   * @returns {{ name: string; path: string } | undefined} Project name and path, or undefined when no running server handles the file
+   * @returns {{ name: string; path: string; preferences: object } | undefined} Project name, path and formatting preferences, or undefined when no running server handles the file
    */
-  getProjectRoot(filePath: string): { name: string; path: string } | undefined {
+  getProjectRoot(filePath: string): { name: string; path: string; preferences: NonNullable<ProjectConfig['preferences']> } | undefined {
     const project = this.getServerInfo(filePath);
     const languageId = project ? this.getLanguageId(project) : undefined;
     if (!project || !languageId) {
       return undefined;
     }
     const projectConfig = this.config.getServerConfig(languageId).projects.find((id) => id.name === project);
-    return projectConfig ? { name: projectConfig.name, path: projectConfig.path } : undefined;
+    return projectConfig ? { name: projectConfig.name, path: projectConfig.path, preferences: projectConfig.preferences ?? {} } : undefined;
   }
 
   /**

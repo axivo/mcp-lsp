@@ -281,6 +281,21 @@ export class Mcp {
   }
 
   /**
+   * Gets the formatting options of the project a file belongs to
+   *
+   * The project's `preferences` in lsp.json or the database set the indent,
+   * two spaces unless set, so a preview matches how the team writes code.
+   *
+   * @private
+   * @param {string} filePath - File to format
+   * @returns {{ insertSpaces: boolean; tabSize: number }} Formatting options sent to the language server
+   */
+  private getFormattingOptions(filePath: string): { insertSpaces: boolean; tabSize: number } {
+    const preferences = this.client.getProjectRoot(filePath)?.preferences;
+    return { insertSpaces: preferences?.insertSpaces ?? true, tabSize: preferences?.tabSize ?? 2 };
+  }
+
+  /**
    * Gets the item an editor feature resolves
    *
    * @private
@@ -1177,7 +1192,7 @@ export class Mcp {
    */
   private async handlePreviewFormat(args: Input<'previewFormat'>, ctx: ServerContext): Promise<unknown> {
     const params = {
-      options: { tabSize: 2, insertSpaces: true },
+      options: this.getFormattingOptions(args.file_path),
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentFormattingRequest.method, params, ctx.mcpReq.signal);
@@ -1200,7 +1215,7 @@ export class Mcp {
       return target;
     }
     const params = {
-      options: { tabSize: 2, insertSpaces: true },
+      options: this.getFormattingOptions(target.file),
       range: target.range,
       textDocument: { uri: Uri.fromPath(target.file) }
     };

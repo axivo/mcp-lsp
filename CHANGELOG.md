@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shared Postgres database for languages and projects, in an `lsp` schema with `lsp_user` and `lsp_admin` roles, read when a settings file names it
 - `update` tool, which applies the bundled migrations, imports the `lsp.json` file of `LSP_FILE_PATH` and reads the languages and projects again
 - Running language servers and each computer's last project recorded in the database, a server another session started left running
+- Project `preferences` with `tabSize` and `insertSpaces`, used by `preview_format` and `preview_range_format` in place of a fixed two spaces
 
 ### Changed
 

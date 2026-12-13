@@ -743,6 +743,11 @@ export class McpTool {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Indents with the project `tabSize` and `insertSpaces` preferences, two spaces unless set'
+        ]
       }
     };
   }
@@ -774,6 +779,7 @@ export class McpTool {
       },
       _meta: {
         usage: [
+          'Indents with the project `tabSize` and `insertSpaces` preferences, two spaces unless set',
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
         ]
       }

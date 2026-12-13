@@ -170,6 +170,13 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
     }
   });
 
+  it('carries project preferences set by an admin into the configuration', async () => {
+    await admin.unsafe(`select "${schema}".set_project_preferences('fixture', '{"insertSpaces": false, "tabSize": 4}'::jsonb)`);
+    const loaded = await store.loadServers();
+    const fixture = Config.fromData(loaded.servers).getServerConfig('typescript').projects.find((project) => project.name === 'fixture');
+    assert.deepEqual(fixture?.preferences, { insertSpaces: false, tabSize: 4 });
+  });
+
   it('says plainly when the database is not reachable', async () => {
     const down = new Store(Settings.validate({ database: { port: 1, schema } }));
     await assert.rejects(down.update(), /The database at 127\.0\.0\.1:1 is not reachable \(ECONNREFUSED\)/);

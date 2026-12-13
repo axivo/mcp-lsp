@@ -124,6 +124,18 @@ These settings control LSP protocol behavior and server compatibility:
 
 File patterns use [`fast-glob`](https://www.npmjs.com/package/fast-glob) syntax. By default, the `.` dot prefix, `__` double underscore prefix, `bin`, `build`, `cache`, `coverage`, `dist`, `docs`, `excludes`, `log`, `node_modules`, `obj`, `out`, `target`, `temp`, `tests`, `tmp`, `vendor` and `venv` directories are excluded. Use `include` or `exclude` patterns to manage specific directories or files (e.g., `**/dist`, `**/dist/**/*.d.ts`, `**/*.test.js`).
 
+#### Optional Project Formatting Preferences
+
+A project can set how `preview_format` and `preview_range_format` indent, two spaces unless set:
+
+```json
+{
+  "name": "mcp-lsp",
+  "path": "/Users/username/github/mcp-lsp",
+  "preferences": { "insertSpaces": true, "tabSize": 2 }
+}
+```
+
 ## MCP Server Configuration
 
 Add to your `mcp.json` MCP servers configuration:

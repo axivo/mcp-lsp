@@ -17,6 +17,7 @@ type Options = {
   configuration?: Record<string, unknown>;
   env?: Record<string, string>;
   path?: string;
+  preferences?: { insertSpaces?: boolean; tabSize?: number };
   shutdownGracePeriodMs?: number;
 };
 type Peer = {
@@ -49,7 +50,7 @@ export function getConfigFile(options: Options = {}): string {
         ...(options.configuration ? { configuration: options.configuration } : {}),
         env: options.env ?? {},
         extensions: ['.ts'],
-        projects: [{ name: 'fixture', path: options.path ?? project }],
+        projects: [{ name: 'fixture', path: options.path ?? project, ...(options.preferences ? { preferences: options.preferences } : {}) }],
         settings: { loggingLevel: 'emergency', shutdownGracePeriodMs: options.shutdownGracePeriodMs ?? 10, timeoutMs: 10000 }
       }
     }

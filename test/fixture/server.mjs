@@ -60,6 +60,8 @@ connection.onRequest('initialize', () => {
 const initialize = ({
   capabilities: {
     definitionProvider: true,
+    documentFormattingProvider: true,
+    documentRangeFormattingProvider: true,
     documentSymbolProvider: true,
     hoverProvider: true,
     referencesProvider: true,
@@ -102,6 +104,8 @@ connection.onRequest('textDocument/hover', async (params) => {
   const word = getWord(params.textDocument.uri, params.position);
   return word ? { contents: { kind: 'markdown', value: `\`${word}\` ${JSON.stringify(settings)}` } } : null;
 });
+connection.onRequest('textDocument/formatting', (params) => [{ newText: JSON.stringify(params.options), range: { end: { character: 0, line: 0 }, start: { character: 0, line: 0 } } }]);
+connection.onRequest('textDocument/rangeFormatting', (params) => [{ newText: JSON.stringify(params.options), range: params.range }]);
 connection.onRequest('shutdown', () => null);
 connection.onNotification('exit', () => {
   if (!stubborn) {
