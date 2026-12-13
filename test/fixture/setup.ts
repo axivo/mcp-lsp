@@ -32,12 +32,12 @@ type ToolResult = { content: { text: string; type: string }[]; isError?: boolean
 export const project = fileURLToPath(new URL('./project', import.meta.url));
 
 /**
- * Writes a settings file that runs the stand-in server with this Node.js, and reads it back
+ * Writes a settings file that runs the stand-in server with this Node.js
  *
  * @param {Options} options - Settings to change from the defaults
- * @returns {Config} The validated settings
+ * @returns {string} Path of the lsp.json file
  */
-export function getConfig(options: Options = {}): Config {
+export function getConfigFile(options: Options = {}): string {
   const directory = mkdtempSync(join(tmpdir(), 'mcp-lsp-'));
   const file = join(directory, 'lsp.json');
   const server = fileURLToPath(new URL('./server.mjs', import.meta.url));
@@ -54,7 +54,17 @@ export function getConfig(options: Options = {}): Config {
       }
     }
   }));
-  return Config.validate(file);
+  return file;
+}
+
+/**
+ * Writes a configuration file for the fixture server and loads it
+ *
+ * @param {Options} [options] - Changes to the default configuration
+ * @returns {Config} Validated configuration
+ */
+export function getConfig(options: Options = {}): Config {
+  return Config.validate(getConfigFile(options));
 }
 
 /**

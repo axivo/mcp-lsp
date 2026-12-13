@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Tool titles and annotations, with `stop_server` marked destructive and every `get_*` and `preview_*` tool marked read only
 - `symbol` input on the 15 tools that take a position or a range, resolved through document then workspace symbols, listing the matches when a name matches several symbols
 - `get_editor_feature` tool, holding colors, folding ranges, highlights, linked editing range, selection range, semantic tokens and the four resolve tools
+- Shared Postgres database for languages and projects, in an `lsp` schema with `lsp_user` and `lsp_admin` roles, read when a settings file names it
+- `update` tool, which applies the bundled migrations, imports the `lsp.json` file of `LSP_FILE_PATH` and reads the languages and projects again
+- Running language servers and each computer's last project recorded in the database, a server another session started left running
 
 ### Changed
 
@@ -22,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SDK warnings written to stderr through the server logger
 - TypeScript 7 and Node.js module resolution
 - Locations answered as readable lines: path relative to the project, line counted from 1 and the code, ending with a `Checked:` line
-- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`
+- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`, then 31 with `update`
 - `get_format` renamed to `preview_format`, since it answers edits and changes no file
 - `get_range_format` renamed to `preview_range_format`, for the same reason
 - `get_symbol_renames` renamed to `preview_rename`, since it previews a rename

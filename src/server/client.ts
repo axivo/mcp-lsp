@@ -70,6 +70,7 @@ import {
 } from 'vscode-languageserver-protocol';
 import { Config, ProjectConfig } from './config.js';
 import { Logger } from './logger.js';
+import { Store } from './store.js';
 import { Uri } from './uri.js';
 
 /**
@@ -122,6 +123,7 @@ export class Client {
   private query: string;
   private rateLimiter: Map<string, number> = new Map();
   private serverStartTimes: Map<string, number> = new Map();
+  private store: Store | undefined;
   private readonly execAsync = promisify(exec);
   private readonly readFileAsync = promisify(gracefulFs.readFile);
   private static readonly FallbackFilesLimit = 10;
@@ -133,11 +135,13 @@ export class Client {
    * @param {Config} config - Validated configuration instance
    * @param {Logger} logger - Logger instance for structured logging
    * @param {string} query - Default query
+   * @param {Store} [store] - Database of running servers and last projects, when a settings file names one
    */
-  constructor(config: Config, logger: Logger, query: string) {
+  constructor(config: Config, logger: Logger, query: string, store?: Store) {
     this.config = config;
     this.logger = logger;
     this.query = query;
+    this.store = store;
     process.on('SIGINT', () => this.shutdown());
     process.on('SIGTERM', () => this.shutdown());
   }
@@ -355,6 +359,29 @@ export class Client {
   }
 
   /**
+   * Gets the project this computer started last for a language, from the database
+   *
+   * Only a project the configuration still holds counts, and a database
+   * error answers undefined, so the first project starts as before.
+   *
+   * @private
+   * @param {string} languageId - Language identifier
+   * @returns {Promise<string | undefined>} Project name, or undefined
+   */
+  private async getDefaultProject(languageId: string): Promise<string | undefined> {
+    if (!this.store) {
+      return undefined;
+    }
+    try {
+      const name = await this.store.getDefault(languageId);
+      return this.config.getServerConfig(languageId).projects.some((project) => project.name === name) ? name : undefined;
+    } catch (error) {
+      this.logger.log({ languageId, level: 'warning', message: `Reading the last project from the database failed: ${error}` });
+      return undefined;
+    }
+  }
+
+  /**
    * Gets the language ID for a specific project name
    * 
    * @private
@@ -539,6 +566,22 @@ export class Client {
   }
 
   /**
+   * Checks whether a process is still running
+   *
+   * @private
+   * @param {number} pid - Process id
+   * @returns {boolean} True when the process exists
+   */
+  private isRunning(pid: number): boolean {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as { code?: string }).code === 'EPERM';
+    }
+  }
+
+  /**
    * Opens a single file in the language server using DidOpenTextDocument notification
    * 
    * Converts file path to URI, reads file content, and tracks opened files per project.
@@ -623,6 +666,62 @@ export class Client {
       }
     } else {
       await Promise.allSettled(openFiles);
+    }
+  }
+
+  /**
+   * Records a started language server in the database
+   *
+   * Clears rows of this computer whose process is gone, and leaves alone a
+   * running process another session started, since only the session that
+   * started a server may stop it. A database error is logged, never thrown,
+   * so the language server works without the database.
+   *
+   * @private
+   * @param {string} languageId - Language identifier
+   * @param {string} project - Project name
+   * @param {number} [pid] - Process id of the language server
+   * @returns {Promise<void>}
+   */
+  private async recordStart(languageId: string, project: string, pid?: number): Promise<void> {
+    if (!this.store || pid === undefined) {
+      return;
+    }
+    try {
+      for (const row of await this.store.getRunning(languageId)) {
+        if (row.pid === pid) {
+          continue;
+        }
+        if (!this.isRunning(row.pid)) {
+          await this.store.removeRunning(row.pid);
+          this.logger.log({ languageId, level: 'info', message: `Removed stale running server record, pid ${row.pid} has stopped` });
+        } else {
+          this.logger.log({ languageId, level: 'notice', message: `pid ${row.pid} is running and isn't ours (${row.startedBy}), left it` });
+        }
+      }
+      await this.store.addRunning(pid, languageId, project);
+      await this.store.setDefault(languageId, project);
+    } catch (error) {
+      this.logger.log({ languageId, level: 'warning', message: `Recording the started server in the database failed: ${error}` });
+    }
+  }
+
+  /**
+   * Forgets a stopped language server in the database
+   *
+   * @private
+   * @param {string | undefined} languageId - Language identifier, for the log
+   * @param {number} [pid] - Process id of the language server
+   * @returns {Promise<void>}
+   */
+  private async recordStop(languageId: string | undefined, pid?: number): Promise<void> {
+    if (!this.store || pid === undefined) {
+      return;
+    }
+    try {
+      await this.store.removeRunning(pid);
+    } catch (error) {
+      this.logger.log({ languageId: languageId ?? '', level: 'warning', message: `Removing the stopped server from the database failed: ${error}` });
     }
   }
 
@@ -1227,7 +1326,7 @@ export class Client {
    * @returns {Promise<Response>} Standardized response with server startup details and timing
    */
   async startServer(languageId: string, project?: string): Promise<Response> {
-    const result = this.checkConfig(languageId, project);
+    const result = this.checkConfig(languageId, project ?? await this.getDefaultProject(languageId));
     if ('content' in result) {
       return result;
     }
@@ -1273,6 +1372,7 @@ export class Client {
       this.serverStartTimes.set(config.project.name, timer);
       this.setProcessHandlers(config.project.name, childProcess);
       await this.initializeServer(languageId, config.project.name);
+      await this.recordStart(languageId, config.project.name, childProcess.pid);
       const elapsed = Date.now() - timer;
       const message = `Successfully started '${languageId}' language server with '${config.project.name}' project.`;
       return this.response(message, false, {
@@ -1338,6 +1438,7 @@ export class Client {
         await this.waitForExit(serverConnection.process, Client.shutdownWaitMs);
       }
     }
+    await this.recordStop(languageId, serverConnection.process.pid);
     serverConnection.process.stdin?.destroy();
     serverConnection.process.stdout?.destroy();
     serverConnection.process.stderr?.destroy();

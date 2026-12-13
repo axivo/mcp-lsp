@@ -29,6 +29,7 @@ interface GlobalConfig {
  * @property {string} name - Unique project identifier within language server
  * @property {string} path - Absolute path to project root directory
  * @property {{exclude?: string[], include?: string[]}} [patterns] - Optional glob patterns for file discovery
+ * @property {{insertSpaces?: boolean, tabSize?: number}} [preferences] - Optional formatting preferences of the project
  * @property {string} [url] - Optional project URL for documentation or repository
  */
 export interface ProjectConfig {
@@ -38,6 +39,10 @@ export interface ProjectConfig {
   patterns?: {
     exclude?: string[];
     include?: string[];
+  };
+  preferences?: {
+    insertSpaces?: boolean;
+    tabSize?: number;
   };
   url?: string;
 }
@@ -95,6 +100,10 @@ export class Config {
       exclude: z.array(z.string()).optional(),
       include: z.array(z.string()).optional()
     }).optional(),
+    preferences: z.object({
+      insertSpaces: z.boolean().optional(),
+      tabSize: z.number().int().positive().optional()
+    }).optional(),
     url: z.string().optional()
   });
   private static readonly ServerConfigSchema = z.object({
@@ -136,6 +145,26 @@ export class Config {
   }
 
   /**
+   * Builds a configuration from servers the database gave
+   *
+   * Unlike a file, the database may hold no language yet, or a language
+   * with no project checked out on this computer, so neither is an error.
+   *
+   * @static
+   * @param {Record<string, unknown>} servers - Servers in the shape of an lsp.json file
+   * @returns {Config} Validated Config instance
+   * @throws {Error} If a server is invalid
+   */
+  static fromData(servers: Record<string, unknown>): Config {
+    const parsed = z.record(z.string(), Config.ServerConfigSchema.extend({ projects: z.array(Config.ProjectConfigSchema) })).safeParse(servers);
+    if (!parsed.success) {
+      const errors = parsed.error.issues.map((e: z.core.$ZodIssue) => `${e.path.join('.')}: ${e.message}`).join(', ');
+      throw new Error(`The database holds an invalid language server: ${errors}`);
+    }
+    return new Config({ servers: parsed.data as Record<string, ServerConfig> });
+  }
+
+  /**
    * Validates configuration from file
    * 
    * Reads JSON configuration file, validates structure and content using Zod schema,
@@ -152,7 +181,7 @@ export class Config {
       const configData = readFileSync(configPath, 'utf-8');
       const parsedData = JSON.parse(configData);
       const validatedConfig = Config.ConfigSchema.parse(parsedData);
-      return new Config(validatedConfig);
+      return new Config(validatedConfig as GlobalConfig);
     } catch (error) {
       if (error instanceof z.ZodError) {
         const errors = error.issues.map((e: z.core.$ZodIssue) =>
@@ -270,5 +299,15 @@ export class Config {
    */
   hasServerConfig(languageId: string): boolean {
     return languageId in this.config.servers;
+  }
+
+  /**
+   * Takes the servers of another configuration, after `update` read the database again
+   *
+   * @param {Config} other - Configuration to take the servers from
+   * @returns {void}
+   */
+  replace(other: Config): void {
+    this.config = other.config;
   }
 }

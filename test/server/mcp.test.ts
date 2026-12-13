@@ -24,11 +24,11 @@ const logger = new Logger(config);
 const client = new Client(config, logger, '');
 const mcp = new Mcp(client, config, logger, 250, '');
 
-test('createServer() registers the 30 tools of the tool list, each with a title and annotations', async () => {
+test('createServer() registers the 31 tools of the tool list, each with a title and annotations', async () => {
   const peer = await connect(mcp.createServer());
   const answer = await peer.request('tools/list');
   const tools = (answer.result as { tools: { annotations?: object; name: string; title?: string }[] }).tools;
-  assert.equal(tools.length, 30);
+  assert.equal(tools.length, 31);
   assert.deepEqual(tools.map((tool) => tool.name).sort(), baseline.map((row) => row.name));
   for (const tool of tools) {
     assert.ok(tool.title, tool.name);
@@ -99,7 +99,7 @@ test('guard() sends a message as it is, anything else as JSON, and names the too
 
 test('get_server_capabilities lists each tool with its name, description and input schema', () => {
   const listing = (mcp as unknown as { getToolCapabilities: () => { capability: string; tool: { description: string; inputSchema: { type: string }; name: string } }[] }).getToolCapabilities();
-  assert.equal(listing.length, 30);
+  assert.equal(listing.length, 31);
   const hover = listing.find((row) => row.tool.name === 'get_hover');
   assert.equal(hover?.capability, 'hoverProvider');
   assert.equal(hover?.tool.inputSchema.type, 'object');

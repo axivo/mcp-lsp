@@ -11,7 +11,9 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { Client } from './server/client.js';
 import { Config } from './server/config.js';
 import { Logger } from './server/logger.js';
-import { Mcp } from './server/mcp.js';
+import { type Database, Mcp } from './server/mcp.js';
+import { Settings } from './server/settings.js';
+import { Store } from './server/store.js';
 
 /**
  * Error interface for Node.js errors with error codes
@@ -56,6 +58,28 @@ function isEpipeError(err: unknown): boolean {
 }
 
 /**
+ * Reads the languages and projects from the database of the settings file
+ *
+ * A database that cannot be read yet, before the first `update` or while it
+ * is down, falls back to LSP_FILE_PATH when it is set, so the server still
+ * starts, and `update` can then build the schema.
+ *
+ * @param {Settings} settings - Settings with the database connection
+ * @param {string} [filePath] - lsp.json file of LSP_FILE_PATH
+ * @returns {Promise<{ config: Config } & Omit<Database, 'file'>>} Configuration, projects with no checkout here, and the store
+ */
+async function loadDatabase(settings: Settings, filePath?: string): Promise<{ config: Config } & Omit<Database, 'file'>> {
+  const store = new Store(settings, process.env.LSP_DB_OPTIONS);
+  try {
+    const loaded = await store.loadServers();
+    return { config: Config.fromData(loaded.servers), missing: loaded.missing, store };
+  } catch (error) {
+    console.error(`Reading the database failed, run the update tool: ${error instanceof Error ? error.message : error}`);
+    return { config: filePath ? Config.validate(filePath) : Config.fromData({}), missing: [], store };
+  }
+}
+
+/**
  * Main entry point for the LSP-MCP Server with comprehensive error handling
  *
  * Initializes the language server protocol bridge for Model Context Protocol,
@@ -63,8 +87,11 @@ function isEpipeError(err: unknown): boolean {
  * builds the language server client once and serves a fresh MCP server per
  * connection over stdio, with robust error handling for production deployment.
  *
- * Environment Requirements:
- * - LSP_FILE_PATH: Absolute path to LSP server configuration JSON file
+ * Environment:
+ * - LSP_CONFIG_PATH: Settings file with `database` and `computer`, `~/.claude/lsp/config.json` unless set
+ * - LSP_COMPUTER: Name of this computer in the database, the host name unless set
+ * - LSP_DB_OPTIONS: Connection options, like `-c role=lsp_admin`
+ * - LSP_FILE_PATH: lsp.json file, read directly without a settings file, imported by `update` with one
  *
  * Error Handling:
  * - EPIPE errors are logged but don't terminate the process (normal client disconnection)
@@ -94,14 +121,16 @@ async function main(): Promise<void> {
     }
   });
   const filePath = process.env.LSP_FILE_PATH;
-  if (!filePath) {
-    console.error('Please set LSP_FILE_PATH environment variable.');
+  const settings = Settings.load(process.env.LSP_CONFIG_PATH, process.env.LSP_COMPUTER);
+  if (!settings && !filePath) {
+    console.error('Please set LSP_FILE_PATH, or create a settings file with `database` and `computer`.');
     process.exit(1);
   }
-  const config = Config.validate(filePath);
+  const database = settings ? await loadDatabase(settings, filePath) : undefined;
+  const config = database?.config ?? Config.validate(filePath as string);
   const logger = new Logger(config);
-  const client = new Client(config, logger, defaultQuery);
-  const mcp = new Mcp(client, config, logger, defaultLimit, defaultQuery);
+  const client = new Client(config, logger, defaultQuery, database?.store);
+  const mcp = new Mcp(client, config, logger, defaultLimit, defaultQuery, database && { file: filePath, missing: database.missing, store: database.store });
   serveStdio(() => mcp.createServer());
 }
 

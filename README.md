@@ -144,7 +144,38 @@ Add to your `mcp.json` MCP servers configuration:
 
 ### Environment Variables
 
-- `LSP_FILE_PATH` - Absolute path to your LSP server configuration JSON file
+- `LSP_FILE_PATH` - Absolute path to your LSP server configuration JSON file, read directly when there is no settings file, imported by `update` when there is one
+- `LSP_CONFIG_PATH` - Settings file of the database, `~/.claude/lsp/config.json` unless set
+- `LSP_COMPUTER` - Name of this computer in the database, the host name unless set
+- `LSP_DB_OPTIONS` - Connection options, for example `-c role=lsp_user`
+
+## Shared Database
+
+A team can keep its languages and projects in one Postgres database instead of each person keeping an `lsp.json` file. Each computer then holds only a small settings file that says where the database is:
+
+```json
+{
+  "computer": { "name": "work-laptop" },
+  "database": {
+    "host": "127.0.0.1",
+    "name": "postgres",
+    "password": "postgres",
+    "port": 54322,
+    "schema": "lsp",
+    "user": "postgres"
+  }
+}
+```
+
+Every key is optional, the defaults above point at a local Supabase. With the file in place:
+
+1. Run the `update` tool once, as the owner of the schema. It creates the `lsp` schema, the `lsp_user` and `lsp_admin` roles, and imports the `lsp.json` file of `LSP_FILE_PATH` when one is set. A project's checkout is added only when its path exists on this computer. Running `update` again applies only new migrations and keeps what the database holds.
+2. Give each person a login granted `lsp_user`, which reads the languages and projects and records the servers it starts. Give `lsp_admin` to whoever adds projects, with `add_project`, `set_checkout`, `set_language_setting` and `set_project_preferences`.
+3. A project with no checkout on a computer can't start there, `get_server_projects` and `update` name it.
+
+The database also remembers the last project each computer started for a language, which `start_server` uses when no project is given, and lists the language servers running on each computer. A session never stops a server another session started, it leaves it running and logs that it did.
+
+Without a settings file the server reads `LSP_FILE_PATH` as before.
 
 ## Multiple Language Servers Usage
 
@@ -191,244 +222,173 @@ See the available [skills](.claude/skills) Claude can use for systematic develop
 > [!NOTE]
 > See the [CHANGELOG](CHANGELOG.md) for version history and release details.
 
+There are 31 tools. A tool shows only when the running language server has the capability it needs.
+
 ### Server Management Tools
 
 1. **`start_server`**
 
    - Start language server with project selection
    - Inputs: `language_id`, `project` (optional)
-   - Returns: Server startup confirmation with process information
 
 2. **`stop_server`**
 
-   - Stop running language server gracefully
+   - Stop running language server
    - Inputs: `language_id`
-   - Returns: Shutdown confirmation with cleanup details
 
 3. **`restart_server`**
 
    - Restart language server with optional project selection
    - Inputs: `language_id`, `project`
-   - Returns: Restart confirmation with new process information
 
 4. **`get_server_status`**
 
    - Check running status of language servers
    - Inputs: `language_id` (optional)
-   - Returns: Detailed status including uptime, project associations, and health
 
 5. **`get_server_capabilities`**
 
    - Get language server capabilities and tool mappings
    - Inputs: `language_id`
-   - Returns: Comprehensive capability list with available MCP tool mappings
 
 6. **`get_server_projects`**
+
    - List available projects for a language server
    - Inputs: `language_id`
-   - Returns: Array of configured projects with paths and descriptions
+
+7. **`update`**
+
+   - Bring the `lsp` database schema up to date, import the lsp.json file of LSP_FILE_PATH, and read the languages and projects again
+   - Inputs: none
 
 ### Project & Workspace Tools
 
-7. **`get_project_files`**
+8. **`get_project_files`**
 
-   - List all files in the project workspace with pagination
-   - Inputs: `language_id`, `project`, `limit` (optional), `offset` (optional)
-   - Returns: Paginated list of project files with paths
+   - List all files in the project workspace
+   - Inputs: `language_id`, `limit` (optional), `offset` (optional), `project`
 
-8. **`get_project_symbols`**
+9. **`get_project_symbols`**
 
-   - Search for symbols across entire project workspace with pagination
-   - Inputs: `language_id`, `project`, `query`, `limit` (optional), `offset` (optional), `timeout` (optional)
-   - Returns: Paginated workspace symbol search results
+   - Search for symbols across entire project workspace
+   - Inputs: `language_id`, `limit` (optional), `offset` (optional), `project`, `query` (optional), `timeout` (optional)
 
 ### Code Analysis Tools
 
-9. **`get_hover`**
+10. **`get_hover`**
 
-   - Show type information and documentation at cursor position
-   - Inputs: `file_path`, `line`, `character`
-   - Returns: Type information, documentation, and contextual details
+    - Show type information and documentation at cursor position
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-10. **`get_symbol_definitions`**
+11. **`get_symbol_definitions`**
 
     - Navigate to where symbol is originally defined
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Array of definition locations with file paths and positions
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-11. **`get_symbol_references`**
+12. **`get_symbol_references`**
 
     - Find all locations where symbol is used or referenced
-    - Inputs: `file_path`, `line`, `character`, `include_declaration` (optional)
-    - Returns: Array of reference locations throughout workspace
+    - Inputs: `character` (optional), `file_path`, `include_declaration` (optional), `line` (optional), `symbol` (optional)
 
-12. **`get_implementations`**
+13. **`get_implementations`**
 
     - Find all locations where interface or abstract method is implemented
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Array of concrete implementation locations
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-13. **`get_type_definitions`**
+14. **`get_type_definitions`**
+
     - Navigate to where symbol type is defined
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Array of type definition locations
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
 ### Navigation Tools
 
-14. **`get_call_hierarchy`**
+15. **`get_call_hierarchy`**
 
     - Build call hierarchy showing caller and callee relationships
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Call hierarchy preparation data
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-15. **`get_incoming_calls`**
+16. **`get_incoming_calls`**
 
     - Show all functions that call this symbol
-    - Inputs: `item` (from get_call_hierarchy)
-    - Returns: Array of incoming call relationships
+    - Inputs: `item`
 
-16. **`get_outgoing_calls`**
+17. **`get_outgoing_calls`**
 
     - Show all functions that this symbol calls
-    - Inputs: `item` (from get_call_hierarchy)
-    - Returns: Array of outgoing call relationships
+    - Inputs: `item`
 
-17. **`get_type_hierarchy`**
+18. **`get_type_hierarchy`**
 
     - Build type hierarchy showing inheritance relationships
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Type hierarchy preparation data
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-18. **`get_supertypes`**
+19. **`get_supertypes`**
 
     - Find all parent types that this type inherits from
-    - Inputs: `item` (from get_type_hierarchy)
-    - Returns: Array of parent type items
+    - Inputs: `item`
 
-19. **`get_subtypes`**
+20. **`get_subtypes`**
+
     - Find all subtypes that inherit from this type
-    - Inputs: `item` (from get_type_hierarchy)
-    - Returns: Array of derived type items
+    - Inputs: `item`
 
 ### Code Intelligence Tools
 
-20. **`get_completions`**
+21. **`get_completions`**
 
     - Get completions and auto-suggestions at cursor position
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Array of completion suggestions with documentation
-
-21. **`get_resolves`**
-
-    - Resolve additional details for a completion item
-    - Inputs: `file_path`, `item` (from get_completions)
-    - Returns: Extended completion information and documentation
+    - Inputs: `character`, `file_path`, `limit` (optional), `line`, `offset` (optional)
 
 22. **`get_signature`**
 
     - Show function parameters and signature help at cursor position
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Function signature information and parameter details
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
 23. **`get_inlay_hints`**
 
     - Show inline type annotations and parameter hints in code range
-    - Inputs: `file_path`, `start_line`, `start_character`, `end_line`, `end_character`
-    - Returns: Array of inline type hints and annotations
+    - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-24. **`get_inlay_hint`**
-    - Resolve additional details for an inlay hint item
-    - Inputs: `file_path`, `item` (from get_inlay_hints)
-    - Returns: Extended inlay hint information
+24. **`get_diagnostics`**
 
-### Document Tools
+    - Get errors, warnings, and info messages from document
+    - Inputs: `file_path`
 
 25. **`get_symbols`**
 
-    - List all symbols in document with pagination
+    - List all symbols from document
     - Inputs: `file_path`, `limit` (optional), `offset` (optional)
-    - Returns: Paginated document outline with functions, classes, variables
 
-26. **`get_highlights`**
-
-    - Highlight all occurrences of symbol at cursor position
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Array of symbol highlight ranges
-
-27. **`get_folding_ranges`**
-
-    - Identify collapsible code sections for code editor folding
-    - Inputs: `file_path`
-    - Returns: Array of foldable code ranges
-
-28. **`get_colors`**
-
-    - Extract color definitions and references from document
-    - Inputs: `file_path`
-    - Returns: Array of color values and their locations
-
-29. **`get_diagnostics`**
-
-    - Get errors, warnings, and diagnostics from document
-    - Inputs: `file_path`
-    - Returns: Array of diagnostics with severity, message, and location
-
-30. **`get_links`**
+26. **`get_links`**
 
     - Extract clickable links and references from document
     - Inputs: `file_path`
-    - Returns: Array of document links and references
 
-31. **`get_link_resolves`**
+### Editor Tools
 
-    - Resolve target URL for a document link item
-    - Inputs: `file_path`, `item` (from get_links)
-    - Returns: Resolved link target information
+27. **`get_editor_feature`**
 
-32. **`get_semantic_tokens`**
-    - Extract detailed syntax tokens for advanced highlighting and analysis
-    - Inputs: `file_path`
-    - Returns: Semantic token data with types and modifiers
+    - Run a language server feature made for code editors, such as folding ranges or resolving an item
+    - Inputs: `character` (optional), `feature`, `file_path`, `item` (optional), `line` (optional), `symbol` (optional)
 
 ### Formatting & Editing Tools
 
-33. **`get_format`**
+28. **`preview_format`**
 
-    - Format entire document using language server rules
+    - Preview the edits that would format the entire document, without changing the file
     - Inputs: `file_path`
-    - Returns: Formatted document text with applied style rules
 
-34. **`get_range_format`**
+29. **`preview_range_format`**
 
-    - Format specific code range using language server rules
-    - Inputs: `file_path`, `start_line`, `start_character`, `end_line`, `end_character`
-    - Returns: Formatted range with style rules applied
+    - Preview the edits that would format a code range, without changing the file
+    - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-35. **`get_code_actions`**
+30. **`get_code_actions`**
 
     - Get automated code fixes and refactoring suggestions at cursor position
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Array of available code actions and quick fixes
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-36. **`get_code_resolves`**
+31. **`preview_rename`**
 
-    - Resolve additional details for a code action item
-    - Inputs: `file_path`, `item` (from get_code_actions)
-    - Returns: Complete code action with workspace edits
-
-37. **`get_selection_range`**
-
-    - Expand selection to logical code boundaries
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Array of expanded selection ranges
-
-38. **`get_linked_editing_range`**
-
-    - Find related ranges that should be edited simultaneously
-    - Inputs: `file_path`, `line`, `character`
-    - Returns: Linked editing ranges for synchronized updates
-
-39. **`get_symbol_renames`**
-    - Preview all locations that would be renamed with symbol
-    - Inputs: `file_path`, `line`, `character`, `new_name`
-    - Returns: Workspace edit preview for symbol renaming
+    - Preview all locations that would be renamed with symbol, without changing any file
+    - Inputs: `character` (optional), `file_path`, `line` (optional), `new_name`, `symbol` (optional)

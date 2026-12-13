@@ -885,4 +885,33 @@ export class McpTool {
       }
     };
   }
+
+  /**
+   * Creates MCP tool for bringing the database up to date
+   *
+   * Applies the bundled migrations of the `lsp` schema, imports the lsp.json
+   * file of `LSP_FILE_PATH` when one is set, and reads the languages and
+   * projects again. Only the owner of the schema can run it.
+   *
+   * @returns {object} MCP tool definition for the database update
+   */
+  update() {
+    return {
+      title: 'Update Database',
+      description: [
+        'Bring the `lsp` database schema up to date, import the lsp.json file of LSP_FILE_PATH, and read the languages and projects again',
+        '',
+        'Usage:',
+        '- Needs a settings file with `database` and `computer`, and the owner of the schema as the database login',
+        '- The import keeps what the database already has, and adds a checkout only when its path exists on this computer'
+      ].join('\n'),
+      inputSchema: z.object({}),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      }
+    };
+  }
 }

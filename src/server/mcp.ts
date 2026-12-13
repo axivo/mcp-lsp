@@ -65,6 +65,7 @@ import { Answer } from './answer.js';
 import { Client, Response } from './client.js';
 import { Config } from './config.js';
 import { Logger } from './logger.js';
+import type { Store } from './store.js';
 import { Symbols, type Target } from './symbol.js';
 import { McpTool } from './tool.js';
 import { Uri } from './uri.js';
@@ -131,6 +132,19 @@ type ToolListing = {
 type ToolName = keyof McpTool;
 
 /**
+ * Database the server reads its languages and projects from
+ *
+ * @property {string} [file] - lsp.json file `update` imports, `LSP_FILE_PATH`
+ * @property {string[]} missing - Projects with no checkout on this computer
+ * @property {Store} store - Database access
+ */
+export type Database = {
+  file?: string;
+  missing: string[];
+  store: Store;
+};
+
+/**
  * MCP Server implementation bridging LSP servers with Model Context Protocol
  *
  * Provides language server operations through MCP tools, managing request
@@ -144,6 +158,7 @@ type ToolName = keyof McpTool;
 export class Mcp {
   private client: Client;
   private config: Config;
+  private database: Database | undefined;
   private limit: number;
   private logger: Logger;
   private query: string;
@@ -182,7 +197,8 @@ export class Mcp {
     preview_rename: { capability: 'renameProvider', method: 'previewRename' },
     restart_server: { capability: 'serverOperations', method: 'restartServer' },
     start_server: { capability: 'serverOperations', method: 'startServer' },
-    stop_server: { capability: 'serverOperations', method: 'stopServer' }
+    stop_server: { capability: 'serverOperations', method: 'stopServer' },
+    update: { capability: 'serverOperations', method: 'update' }
   };
 
   /**
@@ -193,10 +209,12 @@ export class Mcp {
    * @param {Logger} logger - Logger, the sink of the SDK diagnostics and of the language server logs
    * @param {number} limit - Default pagination limit for paginated tool results
    * @param {string} query - Default workspace symbol query
+   * @param {Database} [database] - Database of the languages and projects, when a settings file names one
    */
-  constructor(client: Client, config: Config, logger: Logger, limit: number, query: string) {
+  constructor(client: Client, config: Config, logger: Logger, limit: number, query: string, database?: Database) {
     this.client = client;
     this.config = config;
+    this.database = database;
     this.limit = limit;
     this.logger = logger;
     this.query = query;
@@ -894,6 +912,9 @@ export class Mcp {
       description: project.description ?? '',
       url: project.url ?? ''
     }));
+    if (this.database?.missing.length) {
+      return { missing: `No checkout on this computer, so these cannot start here: ${this.database.missing.join(', ')}`, projects };
+    }
     return projects;
   }
 
@@ -1258,6 +1279,35 @@ export class Mcp {
     }
     return `Successfully stopped '${args.language_id}' language server.`;
   }
+  /**
+   * Brings the database up to date and reads the languages and projects again
+   *
+   * @private
+   * @param {object} _args - No arguments
+   * @param {ServerContext} ctx - Request context, its signal stops between migration files
+   * @returns {Promise<string>} What was applied and imported, as lines
+   */
+  private async handleUpdate(_args: Input<'update'>, ctx: ServerContext): Promise<unknown> {
+    if (!this.database) {
+      return 'No settings file was found, so there is no database to update. Create ~/.claude/lsp/config.json with `database` and `computer`, or point LSP_CONFIG_PATH at one.';
+    }
+    const result = await this.database.store.update(this.database.file, ctx.mcpReq.signal);
+    const loaded = await this.database.store.loadServers();
+    this.config.replace(Config.fromData(loaded.servers));
+    this.database.missing = loaded.missing;
+    const lines = [`Schema is at version ${result.currentVersion} of ${result.latestVersion}.`];
+    lines.push(result.applied.length ? `Applied: ${result.applied.map((file) => file.version ? `${String(file.version).padStart(4, '0')} ${file.name}` : `repeatable ${file.name}`).join(', ')}.` : 'Nothing to apply.');
+    for (const row of result.imported) {
+      lines.push(`Import ${row.kind} ${row.name}: ${row.state}`);
+    }
+    const servers = this.config.getServers();
+    lines.push(`Read ${servers.length} languages from the database: ${servers.join(', ') || 'none'}.`);
+    if (loaded.missing.length) {
+      lines.push(`No checkout on this computer for: ${loaded.missing.join(', ')}. An admin can add one with set_checkout.`);
+    }
+    return lines.join('\n');
+  }
+
 
   /**
    * Creates a paginated MCP response with standardized pagination metadata
@@ -1318,6 +1368,7 @@ export class Mcp {
     server.registerTool('restart_server', this.tool.restartServer(), this.guard('restart_server', this.handleRestartServer.bind(this)));
     server.registerTool('start_server', this.tool.startServer(), this.guard('start_server', this.handleStartServer.bind(this)));
     server.registerTool('stop_server', this.tool.stopServer(), this.guard('stop_server', this.handleStopServer.bind(this)));
+    server.registerTool('update', this.tool.update(), this.guard('update', this.handleUpdate.bind(this)));
   }
 
   /**

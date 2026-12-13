@@ -715,5 +715,11 @@
       }
     },
     "usage": []
+  },
+  {
+    "name": "update",
+    "description": "Bring the `lsp` database schema up to date, import the lsp.json file of LSP_FILE_PATH, and read the languages and projects again\n\nUsage:\n- Needs a settings file with `database` and `computer`, and the owner of the schema as the database login\n- The import keeps what the database already has, and adds a checkout only when its path exists on this computer",
+    "inputs": {},
+    "usage": []
   }
 ]
