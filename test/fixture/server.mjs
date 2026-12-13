@@ -11,7 +11,10 @@
  * the exit notification, as a server that hangs on shutdown would, and with
  * `FIXTURE_NOISY=1` it writes more to stderr than a pipe holds. `FIXTURE_HOVER`
  * picks the shape of a hover: `array`, `empty`, `marked`, `plaintext` or
- * `string`, markdown `MarkupContent` otherwise.
+ * `string`, markdown `MarkupContent` otherwise, and `uses` answers null on a
+ * declaring line, as bash-language-server does. With `FIXTURE_WIDE=1` the
+ * document symbols are flat and start a line above the name, as pyright
+ * starts a decorated class at its decorator.
  *
  * @module test/fixture/server
  * @author AXIVO
@@ -26,6 +29,7 @@ import { createMessageConnection, StreamMessageReader, StreamMessageWriter } fro
 const connection = createMessageConnection(new StreamMessageReader(process.stdin), new StreamMessageWriter(process.stdout));
 const documents = new Map();
 const stubborn = process.env.FIXTURE_STUBBORN === '1';
+const wide = process.env.FIXTURE_WIDE === '1';
 const declaration = /\b(?:class|const|function|interface)\s+([A-Za-z_$][\w$]*)/;
 
 /**
@@ -155,12 +159,16 @@ const initialize = ({
 connection.onNotification('textDocument/didOpen', (params) => {
   documents.set(params.textDocument.uri, params.textDocument.text);
 });
-connection.onRequest('textDocument/documentSymbol', (params) => getSymbols(params.textDocument.uri).map((symbol) => ({
+connection.onRequest('textDocument/documentSymbol', (params) => getSymbols(params.textDocument.uri).map((symbol) => wide ? {
+  kind: symbol.kind,
+  location: { range: { end: getItem(symbol).range.end, start: { character: 0, line: Math.max(symbol.location.range.start.line - 1, 0) } }, uri: symbol.location.uri },
+  name: symbol.name
+} : {
   kind: symbol.kind,
   name: symbol.name,
   range: getItem(symbol).range,
   selectionRange: symbol.location.range
-})));
+}));
 connection.onRequest('workspace/symbol', (params) => [...documents.keys()].flatMap(getSymbols).filter((symbol) => symbol.name.includes(params.query ?? '')));
 connection.onRequest('textDocument/definition', (params) => {
   const word = getWord(params.textDocument.uri, params.position);
@@ -184,7 +192,7 @@ connection.onRequest('textDocument/references', (params) => {
 connection.onRequest('textDocument/hover', async (params) => {
   const settings = await connection.sendRequest('workspace/configuration', { items: [{ section: 'typescript.format' }, { section: 'missing' }] });
   const word = getWord(params.textDocument.uri, params.position);
-  if (!word) {
+  if (!word || (process.env.FIXTURE_HOVER === 'uses' && getSymbols(params.textDocument.uri).some((symbol) => symbol.location.range.start.line === params.position.line))) {
     return null;
   }
   const value = `\`${word}\` ${JSON.stringify(settings)}`;

@@ -17,15 +17,15 @@ import { call, connect, getConfig, project } from '../fixture/setup.ts';
 /**
  * Hovers over `greet` with the given language server configuration
  */
-async function hover(configuration?: Record<string, unknown>, shape?: string): Promise<string> {
-  const config = getConfig({ ...(configuration ? { configuration } : {}), ...(shape ? { env: { FIXTURE_HOVER: shape } } : {}) });
+async function hover(configuration?: Record<string, unknown>, shape?: string, symbol = 'greet', env: Record<string, string> = {}): Promise<string> {
+  const config = getConfig({ ...(configuration ? { configuration } : {}), env: { ...env, ...(shape ? { FIXTURE_HOVER: shape } : {}) } });
   const logger = new Logger(config);
   const client = new Client(config, logger, '');
   const mcp = new Mcp(client, config, logger, 250, '');
   const peer = await connect(mcp.createServer());
   try {
     await call(peer, 'start_server', { language_id: 'typescript', project: 'fixture' });
-    const result = await call(peer, 'get_hover', { file_path: join(project, 'greet.ts'), symbol: 'greet' });
+    const result = await call(peer, 'get_hover', { file_path: join(project, 'greet.ts'), symbol });
     return result.content[0]?.text ?? '';
   } finally {
     await client.stopServer('fixture');
@@ -62,4 +62,12 @@ test('a list of parts is written part by part, with a blank line between them', 
 
 test('an empty hover says there is nothing to show', async () => {
   assert.equal(await hover(undefined, 'empty'), 'The language server has nothing to show at greet.ts:1.');
+});
+
+test('a symbol whose range starts above its name, as a decorated class, is found on the line of its name', async () => {
+  assert.equal(await hover(undefined, undefined, 'Greeter', { FIXTURE_WIDE: '1' }), 'greet.ts:5 Greeter\n`Greeter` [null,null]');
+});
+
+test('a server with no hover on a declaration is asked at the first use of the symbol', async () => {
+  assert.equal(await hover(undefined, 'uses'), 'greet.ts:1 greet\n`greet` [null,null]');
 });

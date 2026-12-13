@@ -32,6 +32,7 @@ import {
   InlayHintResolveRequest,
   LinkedEditingRangeParams,
   LinkedEditingRangeRequest,
+  Location,
   ReferenceParams,
   ReferencesRequest,
   RenameParams,
@@ -618,6 +619,35 @@ export class Mcp {
   }
 
   /**
+   * Hovers over the first use of a symbol, for servers that show nothing on its declaration
+   *
+   * bash-language-server answers a hover on a function's name where it is
+   * called, and null where it is declared. A hover asked by `symbol` then
+   * tries the first reference that is not the declaration.
+   *
+   * @private
+   * @param {Target} target - Symbol whose declaration gave no hover
+   * @param {AbortSignal} signal - Signal of the tool call
+   * @returns {Promise<string | undefined>} Text of the hover at the first use, or undefined
+   */
+  private async getHoverAtUse(target: Target, signal: AbortSignal): Promise<string | undefined> {
+    const references = await this.client.sendServerRequest(target.file, ReferencesRequest.method, {
+      context: { includeDeclaration: false },
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
+    }, signal);
+    if (!Array.isArray(references)) {
+      return undefined;
+    }
+    const use = (references as Location[]).find((item) => item.range.start.line !== target.position.line || Uri.toPath(item.uri) !== target.file);
+    if (!use) {
+      return undefined;
+    }
+    const hover = await this.client.sendServerRequest(Uri.toPath(use.uri), HoverRequest.method, { position: use.range.start, textDocument: { uri: use.uri } }, signal);
+    return Answer.getError(hover) === undefined ? Answer.getHoverText(hover) : undefined;
+  }
+
+  /**
    * Retrieves hover information and documentation at cursor position
    *
    * Provides type information, documentation, and contextual details
@@ -643,8 +673,12 @@ export class Mcp {
     }
     const project = this.client.getProjectRoot(target.file);
     const file = project ? relative(project.path, resolve(target.file)) : target.file;
-    const start = (result as { range?: { start: { line: number } } } | null)?.range?.start.line ?? target.position.line;
-    const text = Answer.getHoverText(result);
+    let start = (result as { range?: { start: { line: number } } } | null)?.range?.start.line ?? target.position.line;
+    let text = Answer.getHoverText(result);
+    if (!text && args.symbol) {
+      text = await this.getHoverAtUse(target, ctx.mcpReq.signal);
+      start = target.position.line;
+    }
     const noteLine = args.symbol ? await this.notes.line(target, ctx.mcpReq.signal) : undefined;
     const lines = text ? [`${file}:${start + 1} ${args.symbol ?? target.name}`, text] : [`The language server has nothing to show at ${file}:${target.position.line + 1}.`];
     return [...lines, ...(noteLine ? [noteLine] : [])].join('\n');

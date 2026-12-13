@@ -43,6 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A `symbol` whose range starts above its name, like a decorated class in pyright, is found on the line of its name instead of landing on the decorator
+- `get_hover` by `symbol` asks at the first use of the symbol when the language server shows nothing on its declaration, as bash-language-server does
 - A tool that walks many language server requests counts once against the rate limit
 - Tool call with no arguments answering "No arguments provided" for tools whose inputs are all optional
 - Invalid tool input now answered as a tool error, instead of a plain text answer

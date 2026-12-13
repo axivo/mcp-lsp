@@ -78,7 +78,7 @@ export class Symbols {
       if (range) {
         const name = symbol.containerName ?? container;
         const file = Uri.toPath(symbol.location?.uri ?? uri);
-        targets.push({ file, name: name ? `${name}.${symbol.name}` : symbol.name, position: this.getNamePosition(file, symbol.name, (symbol.selectionRange ?? range).start), range });
+        targets.push({ file, name: name ? `${name}.${symbol.name}` : symbol.name, position: this.getNamePosition(file, symbol.name, (symbol.selectionRange ?? range).start, range.end.line), range });
       }
       if (symbol.children?.length) {
         targets.push(...this.flatten(symbol.children, uri, symbol.name));
@@ -88,19 +88,31 @@ export class Symbols {
   }
 
   /**
-   * Finds where a name starts on its line, since some servers give the start of the whole declaration
+   * Finds where a name starts, since some servers give the start of the whole declaration
+   *
+   * pyright starts a decorated class at its decorator, and others start a
+   * symbol at a comment or a keyword, so the name is looked for from the start
+   * the server gave down to the end of the symbol's range.
    *
    * @private
    * @param {string} file - File that declares the symbol
    * @param {string} name - Symbol name without its container
    * @param {Position} start - Start the server gave
-   * @returns {Position} Position of the name, or the given start when the name is not on that line
+   * @param {number} [endLine] - Last line of the symbol's range
+   * @returns {Position} Position of the name, or the given start when the name is not in the range
    */
-  private getNamePosition(file: string, name: string, start: Position): Position {
+  private getNamePosition(file: string, name: string, start: Position, endLine: number = start.line): Position {
     try {
-      const text = readFileSync(file, 'utf8').split(/\r?\n/)[start.line] ?? '';
-      const match = new RegExp(`(?<![\\w$])${name.replace(/[$]/g, '\\$')}(?![\\w$])`).exec(text.slice(start.character));
-      return match ? { character: start.character + match.index, line: start.line } : start;
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+      const pattern = new RegExp(`(?<![\\w$])${name.replace(/[$]/g, '\\$')}(?![\\w$])`);
+      for (let line = start.line; line <= Math.min(endLine, lines.length - 1); line++) {
+        const from = line === start.line ? start.character : 0;
+        const match = pattern.exec((lines[line] ?? '').slice(from));
+        if (match) {
+          return { character: from + match.index, line };
+        }
+      }
+      return start;
     } catch {
       return start;
     }
