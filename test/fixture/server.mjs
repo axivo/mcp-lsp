@@ -9,7 +9,9 @@
  * typescript-language-server, a hover first asks the client for its
  * `workspace/configuration`. With `FIXTURE_STUBBORN=1` it ignores SIGTERM and
  * the exit notification, as a server that hangs on shutdown would, and with
- * `FIXTURE_NOISY=1` it writes more to stderr than a pipe holds.
+ * `FIXTURE_NOISY=1` it writes more to stderr than a pipe holds. `FIXTURE_HOVER`
+ * picks the shape of a hover: `array`, `empty`, `marked`, `plaintext` or
+ * `string`, markdown `MarkupContent` otherwise.
  *
  * @module test/fixture/server
  * @author AXIVO
@@ -182,11 +184,29 @@ connection.onRequest('textDocument/references', (params) => {
 connection.onRequest('textDocument/hover', async (params) => {
   const settings = await connection.sendRequest('workspace/configuration', { items: [{ section: 'typescript.format' }, { section: 'missing' }] });
   const word = getWord(params.textDocument.uri, params.position);
-  return word ? { contents: { kind: 'markdown', value: `\`${word}\` ${JSON.stringify(settings)}` } } : null;
+  if (!word) {
+    return null;
+  }
+  const value = `\`${word}\` ${JSON.stringify(settings)}`;
+  const range = { end: { character: params.position.character, line: params.position.line }, start: { character: 0, line: params.position.line } };
+  switch (process.env.FIXTURE_HOVER) {
+    case 'array':
+      return { contents: [{ language: 'typescript', value: `function ${word}()` }, 'The *greeting* of a name.'] };
+    case 'empty':
+      return { contents: '' };
+    case 'marked':
+      return { contents: { language: 'typescript', value: `function ${word}()` }, range };
+    case 'plaintext':
+      return { contents: { kind: 'plaintext', value: `function ${word}()\n  greets a name` } };
+    case 'string':
+      return { contents: `**${word}**\n\n---\nSection one` };
+    default:
+      return { contents: { kind: 'markdown', value } };
+  }
 });
 connection.onRequest('textDocument/prepareCallHierarchy', (params) => {
   const word = getWord(params.textDocument.uri, params.position);
-  return getItems().filter((item) => item.name === word);
+  return getItems().filter((item) => item.name === word && item.uri === params.textDocument.uri);
 });
 connection.onRequest('callHierarchy/incomingCalls', (params) => {
   const incoming = [];
