@@ -64,6 +64,7 @@ import { Client, Response } from './client.js';
 import { Config } from './config.js';
 import { Logger } from './logger.js';
 import { McpTool } from './tool.js';
+import { Uri } from './uri.js';
 
 /**
  * Input of a tool, inferred from its Zod input schema
@@ -297,7 +298,7 @@ export class Mcp {
   private async handleGetCallHierarchy(args: Input<'getCallHierarchy'>, ctx: ServerContext): Promise<unknown> {
     const params: CallHierarchyPrepareParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, CallHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
   }
@@ -320,7 +321,7 @@ export class Mcp {
         start: { character: args.character, line: args.line },
         end: { character: args.character, line: args.line }
       },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, CodeActionRequest.method, params, ctx.mcpReq.signal);
   }
@@ -352,7 +353,7 @@ export class Mcp {
    */
   private async handleGetColors(args: Input<'getColors'>, ctx: ServerContext): Promise<unknown> {
     const params = {
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentColorRequest.method, params, ctx.mcpReq.signal);
   }
@@ -372,7 +373,7 @@ export class Mcp {
     const timer = Date.now();
     const params: TextDocumentPositionParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     const fullResult = await this.client.sendServerRequest(args.file_path, CompletionRequest.method, params, ctx.mcpReq.signal);
     if (typeof fullResult === 'string' || !Array.isArray(fullResult)) {
@@ -399,7 +400,7 @@ export class Mcp {
    */
   private async handleGetDiagnostics(args: Input<'getDiagnostics'>, ctx: ServerContext): Promise<unknown> {
     const params = {
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentDiagnosticRequest.method, params, ctx.mcpReq.signal);
   }
@@ -417,7 +418,7 @@ export class Mcp {
    */
   private async handleGetFoldingRanges(args: Input<'getFoldingRanges'>, ctx: ServerContext): Promise<unknown> {
     const params = {
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, FoldingRangeRequest.method, params, ctx.mcpReq.signal);
   }
@@ -436,7 +437,7 @@ export class Mcp {
   private async handleGetFormat(args: Input<'getFormat'>, ctx: ServerContext): Promise<unknown> {
     const params = {
       options: { tabSize: 2, insertSpaces: true },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentFormattingRequest.method, params, ctx.mcpReq.signal);
   }
@@ -455,7 +456,7 @@ export class Mcp {
   private async handleGetHighlights(args: Input<'getHighlights'>, ctx: ServerContext): Promise<unknown> {
     const params: TextDocumentPositionParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentHighlightRequest.method, params, ctx.mcpReq.signal);
   }
@@ -474,7 +475,7 @@ export class Mcp {
   private async handleGetHover(args: Input<'getHover'>, ctx: ServerContext): Promise<unknown> {
     const params: TextDocumentPositionParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, HoverRequest.method, params, ctx.mcpReq.signal);
   }
@@ -493,7 +494,7 @@ export class Mcp {
   private async handleGetImplementations(args: Input<'getImplementations'>, ctx: ServerContext): Promise<unknown> {
     const params: TextDocumentPositionParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, ImplementationRequest.method, params, ctx.mcpReq.signal);
   }
@@ -549,7 +550,7 @@ export class Mcp {
         start: { character: args.start_character, line: args.start_line },
         end: { character: args.end_character, line: args.end_line }
       },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, InlayHintRequest.method, params, ctx.mcpReq.signal);
   }
@@ -583,7 +584,7 @@ export class Mcp {
   private async handleGetLinkedEditingRange(args: Input<'getLinkedEditingRange'>, ctx: ServerContext): Promise<unknown> {
     const params: LinkedEditingRangeParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, LinkedEditingRangeRequest.method, params, ctx.mcpReq.signal);
   }
@@ -601,7 +602,7 @@ export class Mcp {
    */
   private async handleGetLinks(args: Input<'getLinks'>, ctx: ServerContext): Promise<unknown> {
     const params = {
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentLinkRequest.method, params, ctx.mcpReq.signal);
   }
@@ -703,7 +704,7 @@ export class Mcp {
         start: { character: args.start_character, line: args.start_line },
         end: { character: args.end_character, line: args.end_line }
       },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentRangeFormattingRequest.method, params, ctx.mcpReq.signal);
   }
@@ -722,7 +723,7 @@ export class Mcp {
   private async handleGetResolves(args: Input<'getResolves'>, ctx: ServerContext): Promise<unknown> {
     const params = {
       ...args.item,
-      uri: `file://${args.file_path}`
+      uri: Uri.fromPath(args.file_path)
     };
     return await this.client.sendServerRequest(args.file_path, CompletionResolveRequest.method, params, ctx.mcpReq.signal);
   }
@@ -741,7 +742,7 @@ export class Mcp {
   private async handleGetSelectionRange(args: Input<'getSelectionRange'>, ctx: ServerContext): Promise<unknown> {
     const params: SelectionRangeParams = {
       positions: [{ character: args.character, line: args.line }],
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, SelectionRangeRequest.method, params, ctx.mcpReq.signal);
   }
@@ -759,7 +760,7 @@ export class Mcp {
    */
   private async handleGetSemanticTokens(args: Input<'getSemanticTokens'>, ctx: ServerContext): Promise<unknown> {
     const params: SemanticTokensParams = {
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, SemanticTokensRequest.method, params, ctx.mcpReq.signal);
   }
@@ -894,7 +895,7 @@ export class Mcp {
   private async handleGetSignature(args: Input<'getSignature'>, ctx: ServerContext): Promise<unknown> {
     const params: TextDocumentPositionParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, SignatureHelpRequest.method, params, ctx.mcpReq.signal);
   }
@@ -951,7 +952,7 @@ export class Mcp {
   private async handleGetSymbolDefinitions(args: Input<'getSymbolDefinitions'>, ctx: ServerContext): Promise<unknown> {
     const params: TextDocumentPositionParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DefinitionRequest.method, params, ctx.mcpReq.signal);
   }
@@ -971,7 +972,7 @@ export class Mcp {
     const params: ReferenceParams = {
       context: { includeDeclaration: args.include_declaration ?? true },
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, ReferencesRequest.method, params, ctx.mcpReq.signal);
   }
@@ -991,7 +992,7 @@ export class Mcp {
     const params: RenameParams = {
       newName: args.new_name,
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, RenameRequest.method, params, ctx.mcpReq.signal);
   }
@@ -1010,7 +1011,7 @@ export class Mcp {
   private async handleGetSymbols(args: Input<'getSymbols'>, ctx: ServerContext): Promise<unknown> {
     const timer = Date.now();
     const params = {
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     const fullResult = await this.client.sendServerRequest(args.file_path, DocumentSymbolRequest.method, params, ctx.mcpReq.signal);
     if (typeof fullResult === 'string' || !Array.isArray(fullResult)) {
@@ -1038,7 +1039,7 @@ export class Mcp {
   private async handleGetTypeDefinitions(args: Input<'getTypeDefinitions'>, ctx: ServerContext): Promise<unknown> {
     const params: TextDocumentPositionParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, TypeDefinitionRequest.method, params, ctx.mcpReq.signal);
   }
@@ -1057,7 +1058,7 @@ export class Mcp {
   private async handleGetTypeHierarchy(args: Input<'getTypeHierarchy'>, ctx: ServerContext): Promise<unknown> {
     const params: TypeHierarchyPrepareParams = {
       position: { character: args.character, line: args.line },
-      textDocument: { uri: `file://${args.file_path}` }
+      textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, TypeHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
   }
@@ -1184,18 +1185,18 @@ export class Mcp {
   /**
    * Extracts file path from URI and validates presence
    *
-   * Converts 'file://' URIs to local file paths for language server communication.
+   * Converts the item's `file:` URI back into a local file path, decoding it.
    * Returns error message if URI is missing or malformed.
    *
    * @private
    * @param {{name: string, uri?: string}} item - Object with name and optional URI property
-   * @returns {string} File path without 'file://' prefix or error message
+   * @returns {string} Decoded file path or error message
    */
   private setFilePath(item: { name: string, uri?: string }): string {
     if (!item.uri) {
       return `Invalid '${item.name}' item: missing URI`;
     }
-    return item.uri.replace('file://', '');
+    return Uri.toPath(item.uri);
   }
 
   /**

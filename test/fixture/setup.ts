@@ -6,6 +6,7 @@
  * @license BSD-3-Clause
  */
 
+import { InMemoryTransport, type JSONRPCMessage, type McpServer } from '@modelcontextprotocol/server';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +19,12 @@ type Options = {
   path?: string;
   shutdownGracePeriodMs?: number;
 };
+type Peer = {
+  close: () => Promise<void>;
+  notify: (method: string, params?: Record<string, unknown>) => Promise<void>;
+  request: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+};
+type ToolResult = { content: { text: string; type: string }[]; isError?: boolean };
 
 /**
  * The fixture project, as an absolute path
@@ -48,4 +55,48 @@ export function getConfig(options: Options = {}): Config {
     }
   }));
   return Config.validate(file);
+}
+
+/**
+ * Connects a fresh server to an in-memory peer that speaks JSON-RPC, and initializes it
+ *
+ * @param {McpServer} server - Server to connect
+ * @returns {Promise<Peer>} Peer that sends requests and notifications to the server
+ */
+export async function connect(server: McpServer): Promise<Peer> {
+  const [local, remote] = InMemoryTransport.createLinkedPair();
+  const waiting = new Map<number, (message: Record<string, unknown>) => void>();
+  let id = 0;
+  local.onmessage = (message: JSONRPCMessage) => {
+    const answer = message as Record<string, unknown>;
+    const resolve = waiting.get(answer.id as number);
+    if (resolve) {
+      waiting.delete(answer.id as number);
+      resolve(answer);
+    }
+  };
+  await server.connect(remote);
+  await local.start();
+  const request = (method: string, params: Record<string, unknown> = {}) => new Promise<Record<string, unknown>>((resolve) => {
+    id += 1;
+    waiting.set(id, resolve);
+    local.send({ jsonrpc: '2.0', id, method, params } as JSONRPCMessage);
+  });
+  const notify = (method: string, params?: Record<string, unknown>) => local.send({ jsonrpc: '2.0', method, ...(params ? { params } : {}) } as JSONRPCMessage);
+  await request('initialize', { capabilities: {}, clientInfo: { name: 'test', version: '0' }, protocolVersion: '2025-06-18' });
+  await notify('notifications/initialized');
+  return { close: () => local.close(), notify, request };
+}
+
+/**
+ * Calls a tool and returns its result
+ *
+ * @param {Peer} peer - Connected peer
+ * @param {string} name - Tool name
+ * @param {Record<string, unknown>} [args] - Tool arguments, left out of the call when not given
+ * @returns {Promise<ToolResult>} Result of the call
+ */
+export async function call(peer: Peer, name: string, args?: Record<string, unknown>): Promise<ToolResult> {
+  const answer = await peer.request('tools/call', args === undefined ? { name } : { arguments: args, name });
+  return answer.result as ToolResult;
 }

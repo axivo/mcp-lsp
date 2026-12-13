@@ -11,7 +11,7 @@ import fg from 'fast-glob';
 import gracefulFs from 'graceful-fs';
 import { ChildProcess, exec, spawn } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import pLimit from 'p-limit';
 import {
@@ -70,6 +70,7 @@ import {
 } from 'vscode-languageserver-protocol';
 import { Config, ProjectConfig } from './config.js';
 import { Logger } from './logger.js';
+import { Uri } from './uri.js';
 
 /**
  * Standardized response format for MCP tool execution
@@ -400,7 +401,7 @@ export class Client {
     const projectConfig = serverConfig.projects.find(id => id.name === project)!;
     const workspaceFolders: WorkspaceFolder[] = [{
       name: projectConfig.name,
-      uri: pathToFileURL(projectConfig.path).toString()
+      uri: Uri.fromPath(projectConfig.path)
     }];
     this.sendNotification(project, DidChangeWorkspaceFoldersNotification.method, {
       event: {
@@ -438,7 +439,7 @@ export class Client {
     const projectConfig = serverConfig.projects.find(id => id.name === project)!;
     const workspaceFolders: WorkspaceFolder[] = [{
       name: projectConfig.name,
-      uri: pathToFileURL(projectConfig.path).toString()
+      uri: Uri.fromPath(projectConfig.path)
     }];
     const initParams: InitializeParams = {
       capabilities: this.setClientCapabilities(languageId),
@@ -446,7 +447,7 @@ export class Client {
       initializationOptions: serverConfig.configuration ?? {},
       processId: process.pid,
       rootPath: projectConfig.path,
-      rootUri: pathToFileURL(projectConfig.path).toString(),
+      rootUri: Uri.fromPath(projectConfig.path),
       workspaceFolders
     };
     const tokenSource = new CancellationTokenSource();
@@ -525,7 +526,7 @@ export class Client {
    * @returns {Promise<Response | null>} Error response if file read fails, null on successful open
    */
   private async openFile(languageId: string, project: string, filePath: string): Promise<Response | null> {
-    const uri = pathToFileURL(filePath).toString();
+    const uri = Uri.fromPath(filePath);
     let openedSet = this.openedFiles.get(project);
     if (!openedSet) {
       openedSet = new Set<string>();
