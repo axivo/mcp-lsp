@@ -64,6 +64,7 @@ import { z } from 'zod';
 import { Answer } from './answer.js';
 import { Client, Response } from './client.js';
 import { Config } from './config.js';
+import { Graph } from './graph.js';
 import { Logger } from './logger.js';
 import type { Store } from './store.js';
 import { Symbols, type Target } from './symbol.js';
@@ -159,6 +160,7 @@ export class Mcp {
   private client: Client;
   private config: Config;
   private database: Database | undefined;
+  private graph: Graph;
   private limit: number;
   private logger: Logger;
   private query: string;
@@ -168,17 +170,22 @@ export class Mcp {
    * The LSP capability each tool needs, and the `McpTool` method that defines it
    */
   private static readonly tools: Record<string, { capability: string; method: ToolName }> = {
+    find_symbol: { capability: 'workspaceSymbolProvider', method: 'findSymbol' },
     get_call_hierarchy: { capability: 'callHierarchyProvider', method: 'getCallHierarchy' },
+    get_changes: { capability: 'documentSymbolProvider', method: 'getChanges' },
     get_code_actions: { capability: 'codeActionProvider', method: 'getCodeActions' },
     get_completions: { capability: 'completionProvider', method: 'getCompletions' },
     get_diagnostics: { capability: 'diagnosticProvider', method: 'getDiagnostics' },
     get_editor_feature: { capability: 'textDocumentSync', method: 'getEditorFeature' },
+    get_hotspots: { capability: 'referencesProvider', method: 'getHotspots' },
     get_hover: { capability: 'hoverProvider', method: 'getHover' },
+    get_impact: { capability: 'referencesProvider', method: 'getImpact' },
     get_implementations: { capability: 'implementationProvider', method: 'getImplementations' },
     get_incoming_calls: { capability: 'callHierarchyProvider', method: 'getIncomingCalls' },
     get_inlay_hints: { capability: 'inlayHintProvider', method: 'getInlayHints' },
     get_links: { capability: 'documentLinkProvider', method: 'getLinks' },
     get_outgoing_calls: { capability: 'callHierarchyProvider', method: 'getOutgoingCalls' },
+    get_overview: { capability: 'documentSymbolProvider', method: 'getOverview' },
     get_project_files: { capability: 'serverOperations', method: 'getProjectFiles' },
     get_project_symbols: { capability: 'workspaceSymbolProvider', method: 'getProjectSymbols' },
     get_server_capabilities: { capability: 'serverOperations', method: 'getServerCapabilities' },
@@ -187,9 +194,12 @@ export class Mcp {
     get_signature: { capability: 'signatureHelpProvider', method: 'getSignature' },
     get_subtypes: { capability: 'typeHierarchyProvider', method: 'getSubtypes' },
     get_supertypes: { capability: 'typeHierarchyProvider', method: 'getSupertypes' },
+    get_symbol: { capability: 'workspaceSymbolProvider', method: 'getSymbol' },
     get_symbol_definitions: { capability: 'definitionProvider', method: 'getSymbolDefinitions' },
     get_symbol_references: { capability: 'referencesProvider', method: 'getSymbolReferences' },
     get_symbols: { capability: 'documentSymbolProvider', method: 'getSymbols' },
+    get_tests: { capability: 'referencesProvider', method: 'getTests' },
+    get_trace: { capability: 'callHierarchyProvider', method: 'getTrace' },
     get_type_definitions: { capability: 'typeDefinitionProvider', method: 'getTypeDefinitions' },
     get_type_hierarchy: { capability: 'typeHierarchyProvider', method: 'getTypeHierarchy' },
     preview_format: { capability: 'documentFormattingProvider', method: 'previewFormat' },
@@ -219,6 +229,7 @@ export class Mcp {
     this.logger = logger;
     this.query = query;
     this.symbols = new Symbols(client);
+    this.graph = new Graph(client, this.symbols, database?.store);
     this.tool = new McpTool(limit, query);
   }
 
@@ -381,6 +392,18 @@ export class Mcp {
   }
 
   /**
+   * Finds a symbol by name, with near names labelled as near
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleFindSymbol(args: Input<'findSymbol'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.find(args.language_id, args.query, ctx.mcpReq.signal);
+  }
+
+  /**
    * Prepares call hierarchy for symbol at cursor position
    *
    * Initiates call hierarchy analysis to enable caller/callee relationship exploration.
@@ -400,6 +423,18 @@ export class Mcp {
       textDocument: { uri: Uri.fromPath(target.file) }
     };
     return await this.client.sendServerRequest(target.file, CallHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Lists the symbols a branch changes and how many callers each has
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetChanges(args: Input<'getChanges'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.changes(args.language_id, args.base, args.limit, ctx.mcpReq.signal);
   }
 
   /**
@@ -577,6 +612,18 @@ export class Mcp {
   }
 
   /**
+   * Lists the most imported files and the most referenced symbols in them
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetHotspots(args: Input<'getHotspots'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.hotspots(args.language_id, args.limit, ctx.mcpReq.signal);
+  }
+
+  /**
    * Retrieves hover information and documentation at cursor position
    *
    * Provides type information, documentation, and contextual details
@@ -597,6 +644,18 @@ export class Mcp {
       textDocument: { uri: Uri.fromPath(target.file) }
     };
     return await this.client.sendServerRequest(target.file, HoverRequest.method, params, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Lists what reaches a symbol, its callers walked to a depth and its other references
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetImpact(args: Input<'getImpact'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.impact(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal);
   }
 
   /**
@@ -753,6 +812,18 @@ export class Mcp {
     };
     const filePath = this.setFilePath(params.item);
     return await this.client.sendServerRequest(filePath, CallHierarchyOutgoingCallsRequest.method, params, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Describes the project files and which file imports which
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetOverview(args: Input<'getOverview'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.overview(args.language_id, args.limit, ctx.mcpReq.signal);
   }
 
   /**
@@ -1056,6 +1127,18 @@ export class Mcp {
   }
 
   /**
+   * Answers one card about a symbol
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetSymbol(args: Input<'getSymbol'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.symbol(args.language_id, args.symbol, args.file_path, ctx.mcpReq.signal);
+  }
+
+  /**
    * Navigates to where symbol is originally defined
    *
    * Locates the primary definition of symbols, functions, classes, or variables
@@ -1130,6 +1213,30 @@ export class Mcp {
       file_path: args.file_path,
       time: `${elapsed}ms`
     });
+  }
+
+  /**
+   * Lists the places in test files that reach a symbol
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetTests(args: Input<'getTests'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.tests(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Finds the shortest chain of calls from one symbol to another
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the walk
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetTrace(args: Input<'getTrace'>, ctx: ServerContext): Promise<unknown> {
+    return await this.graph.trace(args.language_id, args.from, args.to, args.file_path, args.depth, ctx.mcpReq.signal);
   }
 
   /**
@@ -1353,17 +1460,22 @@ export class Mcp {
    * @param {McpServer} server - Server to register the tools on
    */
   private registerAll(server: McpServer): void {
+    server.registerTool('find_symbol', this.tool.findSymbol(), this.guard('find_symbol', this.handleFindSymbol.bind(this)));
     server.registerTool('get_call_hierarchy', this.tool.getCallHierarchy(), this.guard('get_call_hierarchy', this.handleGetCallHierarchy.bind(this)));
+    server.registerTool('get_changes', this.tool.getChanges(), this.guard('get_changes', this.handleGetChanges.bind(this)));
     server.registerTool('get_code_actions', this.tool.getCodeActions(), this.guard('get_code_actions', this.handleGetCodeActions.bind(this)));
     server.registerTool('get_completions', this.tool.getCompletions(), this.guard('get_completions', this.handleGetCompletions.bind(this)));
     server.registerTool('get_diagnostics', this.tool.getDiagnostics(), this.guard('get_diagnostics', this.handleGetDiagnostics.bind(this)));
     server.registerTool('get_editor_feature', this.tool.getEditorFeature(), this.guard('get_editor_feature', this.handleGetEditorFeature.bind(this)));
+    server.registerTool('get_hotspots', this.tool.getHotspots(), this.guard('get_hotspots', this.handleGetHotspots.bind(this)));
     server.registerTool('get_hover', this.tool.getHover(), this.guard('get_hover', this.handleGetHover.bind(this)));
+    server.registerTool('get_impact', this.tool.getImpact(), this.guard('get_impact', this.handleGetImpact.bind(this)));
     server.registerTool('get_implementations', this.tool.getImplementations(), this.guard('get_implementations', this.handleGetImplementations.bind(this)));
     server.registerTool('get_incoming_calls', this.tool.getIncomingCalls(), this.guard('get_incoming_calls', this.handleGetIncomingCalls.bind(this)));
     server.registerTool('get_inlay_hints', this.tool.getInlayHints(), this.guard('get_inlay_hints', this.handleGetInlayHints.bind(this)));
     server.registerTool('get_links', this.tool.getLinks(), this.guard('get_links', this.handleGetLinks.bind(this)));
     server.registerTool('get_outgoing_calls', this.tool.getOutgoingCalls(), this.guard('get_outgoing_calls', this.handleGetOutgoingCalls.bind(this)));
+    server.registerTool('get_overview', this.tool.getOverview(), this.guard('get_overview', this.handleGetOverview.bind(this)));
     server.registerTool('get_project_files', this.tool.getProjectFiles(), this.guard('get_project_files', this.handleGetProjectFiles.bind(this)));
     server.registerTool('get_project_symbols', this.tool.getProjectSymbols(), this.guard('get_project_symbols', this.handleGetProjectSymbols.bind(this)));
     server.registerTool('get_server_capabilities', this.tool.getServerCapabilities(), this.guard('get_server_capabilities', this.handleGetServerCapabilities.bind(this)));
@@ -1372,9 +1484,12 @@ export class Mcp {
     server.registerTool('get_signature', this.tool.getSignature(), this.guard('get_signature', this.handleGetSignature.bind(this)));
     server.registerTool('get_subtypes', this.tool.getSubtypes(), this.guard('get_subtypes', this.handleGetSubtypes.bind(this)));
     server.registerTool('get_supertypes', this.tool.getSupertypes(), this.guard('get_supertypes', this.handleGetSupertypes.bind(this)));
+    server.registerTool('get_symbol', this.tool.getSymbol(), this.guard('get_symbol', this.handleGetSymbol.bind(this)));
     server.registerTool('get_symbol_definitions', this.tool.getSymbolDefinitions(), this.guard('get_symbol_definitions', this.handleGetSymbolDefinitions.bind(this)));
     server.registerTool('get_symbol_references', this.tool.getSymbolReferences(), this.guard('get_symbol_references', this.handleGetSymbolReferences.bind(this)));
     server.registerTool('get_symbols', this.tool.getSymbols(), this.guard('get_symbols', this.handleGetSymbols.bind(this)));
+    server.registerTool('get_tests', this.tool.getTests(), this.guard('get_tests', this.handleGetTests.bind(this)));
+    server.registerTool('get_trace', this.tool.getTrace(), this.guard('get_trace', this.handleGetTrace.bind(this)));
     server.registerTool('get_type_definitions', this.tool.getTypeDefinitions(), this.guard('get_type_definitions', this.handleGetTypeDefinitions.bind(this)));
     server.registerTool('get_type_hierarchy', this.tool.getTypeHierarchy(), this.guard('get_type_hierarchy', this.handleGetTypeHierarchy.bind(this)));
     server.registerTool('preview_format', this.tool.previewFormat(), this.guard('preview_format', this.handlePreviewFormat.bind(this)));

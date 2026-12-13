@@ -40,6 +40,33 @@ export class McpTool {
   }
 
   /**
+   * Creates MCP tool that finds a symbol by name, with near names labelled as near
+   *
+   * @returns {object} MCP tool definition
+   */
+  findSymbol() {
+    return {
+      title: 'Find Symbol',
+      description: 'Find where a symbol is defined by its name, listing names that contain it and near names for a typo',
+      inputSchema: z.object({
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        query: z.string().min(1).describe('Name to find, or `Container.name`')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Answers exact matches first, then names that contain the query, then near names labelled as near',
+          'Takes a name, never a position'
+        ]
+      }
+    };
+  }
+
+  /**
    * Creates MCP tool for call hierarchy preparation
    *
    * Enables exploration of caller and callee relationships for functions and methods,
@@ -65,6 +92,34 @@ export class McpTool {
       _meta: {
         usage: [
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool that answers what a branch changes and what reaches the changed symbols
+   *
+   * @returns {object} MCP tool definition
+   */
+  getChanges() {
+    return {
+      title: 'Branch Changes',
+      description: 'List the symbols a branch changes against a base, uncommitted changes included, with how many callers each has',
+      inputSchema: z.object({
+        base: z.string().min(1).default('main').describe('Branch or commit to compare with, `main` unless set'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        limit: z.number().int().min(1).max(100).default(20).describe('Most changed symbols to walk, 20 unless set')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Compares with the merge base of `base`, so changes on the base branch are left out',
+          'Counts callers one level up, get_impact walks further for one symbol'
         ]
       }
     };
@@ -194,6 +249,33 @@ export class McpTool {
   }
 
   /**
+   * Creates MCP tool that answers which files and symbols the most code depends on
+   *
+   * @returns {object} MCP tool definition
+   */
+  getHotspots() {
+    return {
+      title: 'Hotspots',
+      description: 'List the files imported by the most other files, and the most referenced symbols in them, as plain counts',
+      inputSchema: z.object({
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        limit: z.number().int().min(1).max(50).default(10).describe('Most files and symbols to list, 10 unless set')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Counts, never scores: how many files import a file, how many references a symbol has',
+          'Import lines are read by pattern, references come from the language server'
+        ]
+      }
+    };
+  }
+
+  /**
    * Creates MCP tool for hover information and documentation
    *
    * Provides type information, documentation, and contextual details
@@ -220,6 +302,35 @@ export class McpTool {
         usage: [
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them',
           'Returns null when hovering over whitespace or comments'
+        ]
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool that answers what reaches a symbol
+   *
+   * @returns {object} MCP tool definition
+   */
+  getImpact() {
+    return {
+      title: 'Impact',
+      description: 'List what calls a symbol, walked several levels up, and where it is referenced other than by a call',
+      inputSchema: z.object({
+        depth: z.number().int().min(1).max(5).default(2).describe('Levels of calls to walk, 2 unless set, 5 at most'),
+        file_path: z.string().min(1).optional().describe('File the symbol is in, when the name matches several symbols'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        symbol: z.string().min(1).describe('Symbol name, or `Container.name` for a member')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'A reference that is not a call is listed as weak, like a type use or an import',
+          'Answers in one call what get_incoming_calls answered one level at a time'
         ]
       }
     };
@@ -354,6 +465,33 @@ export class McpTool {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool that answers how the project is put together
+   *
+   * @returns {object} MCP tool definition
+   */
+  getOverview() {
+    return {
+      title: 'Project Overview',
+      description: 'Describe each project file with its line count and top-level symbols, then which file imports which',
+      inputSchema: z.object({
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        limit: z.number().int().min(1).max(1000).default(200).describe('Most files to describe, 200 unless set')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Built from document symbols and import lines, no search by meaning',
+          'Files left out by the project patterns are not described, the answer names left out test folders'
+        ]
       }
     };
   }
@@ -571,6 +709,34 @@ export class McpTool {
   }
 
   /**
+   * Creates MCP tool that answers one card about a symbol
+   *
+   * @returns {object} MCP tool definition
+   */
+  getSymbol() {
+    return {
+      title: 'Symbol Card',
+      description: 'Show a symbol\'s location, code, docs, what it calls, and how often it is called and referenced',
+      inputSchema: z.object({
+        file_path: z.string().min(1).optional().describe('File the symbol is in, when the name matches several symbols'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        symbol: z.string().min(1).describe('Symbol name, or `Container.name` for a member')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'One call in place of definition, hover, outgoing calls and references',
+          'Takes a name, never a position'
+        ]
+      }
+    };
+  }
+
+  /**
    * Creates MCP tool for symbol definition navigation
    *
    * Locates primary definitions of symbols, functions, classes, or variables
@@ -658,6 +824,65 @@ export class McpTool {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool that answers which tests reach a symbol
+   *
+   * @returns {object} MCP tool definition
+   */
+  getTests() {
+    return {
+      title: 'Tests',
+      description: 'List the places in test files that reach a symbol through its callers or its references',
+      inputSchema: z.object({
+        depth: z.number().int().min(1).max(5).default(3).describe('Levels of calls to walk, 3 unless set, 5 at most'),
+        file_path: z.string().min(1).optional().describe('File the symbol is in, when the name matches several symbols'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        symbol: z.string().min(1).describe('Symbol name, or `Container.name` for a member')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Says when the project patterns leave test folders out, instead of answering that there are no tests',
+          'Test files are found by folder (test, tests, spec, __tests__) or name (.test., .spec., _test., test_)'
+        ]
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool that answers whether one symbol reaches another through calls
+   *
+   * @returns {object} MCP tool definition
+   */
+  getTrace() {
+    return {
+      title: 'Trace',
+      description: 'Find the shortest chain of calls from one symbol to another, breadth first, and show it',
+      inputSchema: z.object({
+        depth: z.number().int().min(1).max(6).default(4).describe('Levels of calls to walk, 4 unless set, 6 at most'),
+        file_path: z.string().min(1).optional().describe('File `from` is in, when its name matches several symbols'),
+        from: z.string().min(1).describe('Symbol to start from'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        to: z.string().min(1).describe('Symbol to reach')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Calls through an interface or a callback are not followed, so no path is not proof of none',
+          'Stops at the first path, the shortest one'
+        ]
       }
     };
   }

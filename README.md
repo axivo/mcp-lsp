@@ -189,6 +189,14 @@ The database also remembers the last project each computer started for a languag
 
 Without a settings file the server reads `LSP_FILE_PATH` as before.
 
+## Code Graph
+
+Eight tools answer questions about how code connects, built from the language server's own answers rather than a separate index: `find_symbol`, `get_symbol`, `get_impact`, `get_trace`, `get_tests`, `get_overview`, `get_hotspots` and `get_changes`. Each takes a symbol by name, like `stopServer` or `Client.stopServer`, and pass `file_path` when a name matches several symbols.
+
+Every answer ends with a `Checked:` line that says what was asked, at which commit, and how many answers came from the cache. A link that rests on a plain reference rather than a call, or a missing path, is named as weak. No answer carries a score.
+
+With the shared database, each language server answer is kept by project and commit, so a second walk on the same commit, from any computer, reads it back. Paths are kept relative to the project, and nothing is cached while the checkout has uncommitted changes.
+
 ## Multiple Language Servers Usage
 
 Run multiple language servers simultaneously to analyze different projects:
@@ -234,7 +242,7 @@ See the available [skills](.claude/skills) Claude can use for systematic develop
 > [!NOTE]
 > See the [CHANGELOG](CHANGELOG.md) for version history and release details.
 
-There are 31 tools. A tool shows only when the running language server has the capability it needs.
+There are 39 tools. A tool shows only when the running language server has the capability it needs.
 
 ### Server Management Tools
 
@@ -285,122 +293,164 @@ There are 31 tools. A tool shows only when the running language server has the c
    - Search for symbols across entire project workspace
    - Inputs: `language_id`, `limit` (optional), `offset` (optional), `project`, `query` (optional), `timeout` (optional)
 
+10. **`get_overview`**
+
+    - Describe each project file with its line count and top-level symbols, then which file imports which
+    - Inputs: `language_id`, `limit` (optional)
+
+11. **`get_hotspots`**
+
+    - List the files imported by the most other files, and the most referenced symbols in them, as plain counts
+    - Inputs: `language_id`, `limit` (optional)
+
+12. **`get_changes`**
+
+    - List the symbols a branch changes against a base, uncommitted changes included, with how many callers each has
+    - Inputs: `base` (optional), `language_id`, `limit` (optional)
+
+### Code Graph Tools
+
+13. **`find_symbol`**
+
+    - Find where a symbol is defined by its name, listing names that contain it and near names for a typo
+    - Inputs: `language_id`, `query`
+
+14. **`get_symbol`**
+
+    - Show a symbol's location, code, docs, what it calls, and how often it is called and referenced
+    - Inputs: `file_path` (optional), `language_id`, `symbol`
+
+15. **`get_impact`**
+
+    - List what calls a symbol, walked several levels up, and where it is referenced other than by a call
+    - Inputs: `depth` (optional), `file_path` (optional), `language_id`, `symbol`
+
+16. **`get_trace`**
+
+    - Find the shortest chain of calls from one symbol to another, breadth first, and show it
+    - Inputs: `depth` (optional), `file_path` (optional), `from`, `language_id`, `to`
+
+17. **`get_tests`**
+
+    - List the places in test files that reach a symbol through its callers or its references
+    - Inputs: `depth` (optional), `file_path` (optional), `language_id`, `symbol`
+
 ### Code Analysis Tools
 
-10. **`get_hover`**
+18. **`get_hover`**
 
     - Show type information and documentation at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-11. **`get_symbol_definitions`**
+19. **`get_symbol_definitions`**
 
     - Navigate to where symbol is originally defined
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-12. **`get_symbol_references`**
+20. **`get_symbol_references`**
 
     - Find all locations where symbol is used or referenced
     - Inputs: `character` (optional), `file_path`, `include_declaration` (optional), `line` (optional), `symbol` (optional)
 
-13. **`get_implementations`**
+21. **`get_implementations`**
 
     - Find all locations where interface or abstract method is implemented
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-14. **`get_type_definitions`**
+22. **`get_type_definitions`**
 
     - Navigate to where symbol type is defined
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
 ### Navigation Tools
 
-15. **`get_call_hierarchy`**
+23. **`get_call_hierarchy`**
 
     - Build call hierarchy showing caller and callee relationships
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-16. **`get_incoming_calls`**
+24. **`get_incoming_calls`**
 
     - Show all functions that call this symbol
     - Inputs: `item`
 
-17. **`get_outgoing_calls`**
+25. **`get_outgoing_calls`**
 
     - Show all functions that this symbol calls
     - Inputs: `item`
 
-18. **`get_type_hierarchy`**
+26. **`get_type_hierarchy`**
 
     - Build type hierarchy showing inheritance relationships
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-19. **`get_supertypes`**
+27. **`get_supertypes`**
 
     - Find all parent types that this type inherits from
     - Inputs: `item`
 
-20. **`get_subtypes`**
+28. **`get_subtypes`**
 
     - Find all subtypes that inherit from this type
     - Inputs: `item`
 
 ### Code Intelligence Tools
 
-21. **`get_completions`**
+29. **`get_completions`**
 
     - Get completions and auto-suggestions at cursor position
     - Inputs: `character`, `file_path`, `limit` (optional), `line`, `offset` (optional)
 
-22. **`get_signature`**
+30. **`get_signature`**
 
     - Show function parameters and signature help at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-23. **`get_inlay_hints`**
+31. **`get_inlay_hints`**
 
     - Show inline type annotations and parameter hints in code range
     - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-24. **`get_diagnostics`**
+32. **`get_diagnostics`**
 
     - Get errors, warnings, and info messages from document
     - Inputs: `file_path`
 
-25. **`get_symbols`**
+33. **`get_symbols`**
 
     - List all symbols from document
     - Inputs: `file_path`, `limit` (optional), `offset` (optional)
 
-26. **`get_links`**
+34. **`get_links`**
 
     - Extract clickable links and references from document
     - Inputs: `file_path`
 
 ### Editor Tools
 
-27. **`get_editor_feature`**
+35. **`get_editor_feature`**
 
     - Run a language server feature made for code editors, such as folding ranges or resolving an item
     - Inputs: `character` (optional), `feature`, `file_path`, `item` (optional), `line` (optional), `symbol` (optional)
 
 ### Formatting & Editing Tools
 
-28. **`preview_format`**
+36. **`preview_format`**
 
     - Preview the edits that would format the entire document, without changing the file
     - Inputs: `file_path`
 
-29. **`preview_range_format`**
+37. **`preview_range_format`**
 
     - Preview the edits that would format a code range, without changing the file
     - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-30. **`get_code_actions`**
+38. **`get_code_actions`**
 
     - Get automated code fixes and refactoring suggestions at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-31. **`preview_rename`**
+39. **`preview_rename`**
 
     - Preview all locations that would be renamed with symbol, without changing any file
     - Inputs: `character` (optional), `file_path`, `line` (optional), `new_name`, `symbol` (optional)

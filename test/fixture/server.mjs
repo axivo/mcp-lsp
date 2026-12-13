@@ -3,7 +3,9 @@
  *
  * Speaks enough of the Language Server Protocol over stdio for the client to
  * start, query and stop it: symbols come from `function`, `class` and `const`
- * lines, references from every whole word match in the opened files. Like
+ * lines, references from every whole word match in the opened files, and
+ * calls from a declared function's name followed by `(` inside a body that
+ * ends at the first `}` line with the declaration's indent. Like
  * typescript-language-server, a hover first asks the client for its
  * `workspace/configuration`. With `FIXTURE_STUBBORN=1` it ignores SIGTERM and
  * the exit notification, as a server that hangs on shutdown would, and with
@@ -14,6 +16,8 @@
  * @license BSD-3-Clause
  */
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-jsonrpc/node.js';
 
 const connection = createMessageConnection(new StreamMessageReader(process.stdin), new StreamMessageWriter(process.stdout));
@@ -22,11 +26,25 @@ const stubborn = process.env.FIXTURE_STUBBORN === '1';
 const declaration = /\b(?:class|const|function|interface)\s+([A-Za-z_$][\w$]*)/;
 
 /**
+ * Gets the text of a document, read from disk when it was not opened, as a real server would
+ */
+function getText(uri) {
+  if (!documents.has(uri)) {
+    try {
+      return readFileSync(fileURLToPath(uri), 'utf8');
+    } catch {
+      return '';
+    }
+  }
+  return documents.get(uri);
+}
+
+/**
  * Lists the symbols a document declares, one per declaring line
  */
 function getSymbols(uri) {
   const symbols = [];
-  (documents.get(uri) ?? '').split('\n').forEach((text, line) => {
+  getText(uri).split('\n').forEach((text, line) => {
     const match = declaration.exec(text);
     if (match) {
       const character = text.indexOf(match[1], match.index);
@@ -36,6 +54,46 @@ function getSymbols(uri) {
     }
   });
   return symbols;
+}
+
+/**
+ * Builds the call hierarchy item of a declared symbol, its range running to the end of its body
+ */
+function getItem(symbol) {
+  const lines = getText(symbol.location.uri).split('\n');
+  const start = symbol.location.range.start.line;
+  const indent = /^\s*/.exec(lines[start] ?? '')[0];
+  let end = start;
+  while (end < lines.length - 1 && lines[end] !== `${indent}}` && !(end === start && /;\s*$/.test(lines[end]))) {
+    end += 1;
+  }
+  return { kind: symbol.kind, name: symbol.name, range: { end: { character: 1, line: end }, start: { character: 0, line: start } }, selectionRange: symbol.location.range, uri: symbol.location.uri };
+}
+
+/**
+ * Lists the declared functions, as call hierarchy items
+ */
+function getItems() {
+  return [...documents.keys()].flatMap(getSymbols).filter((symbol) => symbol.kind === 12).map(getItem);
+}
+
+/**
+ * Lists the calls of declared functions inside lines of a document, each with its range
+ */
+function getCalls(uri, from, to) {
+  const names = new Set(getItems().map((item) => item.name));
+  const calls = [];
+  (documents.get(uri) ?? '').split('\n').forEach((text, line) => {
+    if (line < from || line > to) {
+      return;
+    }
+    for (const match of text.matchAll(/([A-Za-z_$][\w$]*)\(/g)) {
+      if (names.has(match[1]) && !/\bfunction\s+$/.test(text.slice(0, match.index))) {
+        calls.push({ name: match[1], range: { end: { character: match.index + match[1].length, line }, start: { character: match.index, line } } });
+      }
+    }
+  });
+  return calls;
 }
 
 /**
@@ -59,6 +117,7 @@ connection.onRequest('initialize', () => {
 });
 const initialize = ({
   capabilities: {
+    callHierarchyProvider: true,
     definitionProvider: true,
     documentFormattingProvider: true,
     documentRangeFormattingProvider: true,
@@ -76,7 +135,7 @@ connection.onNotification('textDocument/didOpen', (params) => {
 connection.onRequest('textDocument/documentSymbol', (params) => getSymbols(params.textDocument.uri).map((symbol) => ({
   kind: symbol.kind,
   name: symbol.name,
-  range: symbol.location.range,
+  range: getItem(symbol).range,
   selectionRange: symbol.location.range
 })));
 connection.onRequest('workspace/symbol', (params) => [...documents.keys()].flatMap(getSymbols).filter((symbol) => symbol.name.includes(params.query ?? '')));
@@ -103,6 +162,34 @@ connection.onRequest('textDocument/hover', async (params) => {
   const settings = await connection.sendRequest('workspace/configuration', { items: [{ section: 'typescript.format' }, { section: 'missing' }] });
   const word = getWord(params.textDocument.uri, params.position);
   return word ? { contents: { kind: 'markdown', value: `\`${word}\` ${JSON.stringify(settings)}` } } : null;
+});
+connection.onRequest('textDocument/prepareCallHierarchy', (params) => {
+  const word = getWord(params.textDocument.uri, params.position);
+  return getItems().filter((item) => item.name === word);
+});
+connection.onRequest('callHierarchy/incomingCalls', (params) => {
+  const incoming = [];
+  for (const from of getItems()) {
+    const fromRanges = getCalls(from.uri, from.range.start.line, from.range.end.line).filter((call) => call.name === params.item.name).map((call) => call.range);
+    if (fromRanges.length) {
+      incoming.push({ from, fromRanges });
+    }
+  }
+  return incoming;
+});
+connection.onRequest('callHierarchy/outgoingCalls', (params) => {
+  const outgoing = new Map();
+  for (const call of getCalls(params.item.uri, params.item.range.start.line, params.item.range.end.line)) {
+    const text = documents.get(params.item.uri) ?? '';
+    const named = getItems().filter((item) => item.name === call.name);
+    const to = named.find((item) => item.uri === params.item.uri) ?? named.find((item) => text.includes(`/${item.uri.split('/').at(-1).replace(/\.ts$/, '.js')}'`)) ?? named[0];
+    if (to) {
+      const entry = outgoing.get(to.name) ?? { fromRanges: [], to };
+      entry.fromRanges.push(call.range);
+      outgoing.set(to.name, entry);
+    }
+  }
+  return [...outgoing.values()];
 });
 connection.onRequest('textDocument/formatting', (params) => [{ newText: JSON.stringify(params.options), range: { end: { character: 0, line: 0 }, start: { character: 0, line: 0 } } }]);
 connection.onRequest('textDocument/rangeFormatting', (params) => [{ newText: JSON.stringify(params.options), range: params.range }]);

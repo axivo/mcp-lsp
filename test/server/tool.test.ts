@@ -50,8 +50,8 @@ function getTools(): Map<string, Config> {
 
 const tools = getTools();
 
-test('there are 31 tools, the names in the tool list', () => {
-  assert.equal(tools.size, 31);
+test('there are 39 tools, the names in the tool list', () => {
+  assert.equal(tools.size, 39);
   assert.deepEqual([...tools.keys()].sort(), baseline.map((row) => row.name));
 });
 
@@ -102,7 +102,7 @@ test('the usage lines of each tool are sorted, and none passes 120 characters', 
 test('the annotations say the truth: reads and previews only read, stop_server is destructive', () => {
   for (const [name, config] of tools) {
     assert.equal(config.annotations.openWorldHint, false, name);
-    if (name.startsWith('get_') || name.startsWith('preview_')) {
+    if (name.startsWith('find_') || name.startsWith('get_') || name.startsWith('preview_')) {
       assert.equal(config.annotations.readOnlyHint, true, name);
       assert.equal(config.annotations.destructiveHint, undefined, name);
     } else {

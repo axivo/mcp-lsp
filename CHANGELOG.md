@@ -16,6 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shared Postgres database for languages and projects, in an `lsp` schema with `lsp_user` and `lsp_admin` roles, read when a settings file names it
 - `update` tool, which applies the bundled migrations, imports the `lsp.json` file of `LSP_FILE_PATH` and reads the languages and projects again
 - Running language servers and each computer's last project recorded in the database, a server another session started left running
+- Code graph tools `find_symbol`, `get_symbol`, `get_impact`, `get_trace`, `get_tests`, `get_overview`, `get_hotspots` and `get_changes`, each ending with a `Checked:` line and naming weak links
+- Answer cache in the shared database, migration `0002_answer_cache`, keeping each language server answer by project and commit on a clean checkout
+- `Container.name` lookup for language servers that answer workspace symbols without a container name
 - Project `preferences` with `tabSize` and `insertSpaces`, used by `preview_format` and `preview_range_format` in place of a fixed two spaces
 
 ### Changed
@@ -26,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SDK warnings written to stderr through the server logger
 - TypeScript 7 and Node.js module resolution
 - Locations answered as readable lines: path relative to the project, line counted from 1 and the code, ending with a `Checked:` line
-- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`, then 31 with `update`
+- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`, then 31 with `update` and 39 with the code graph tools
 - `get_format` renamed to `preview_format`, since it answers edits and changes no file
 - `get_range_format` renamed to `preview_range_format`, for the same reason
 - `get_symbol_renames` renamed to `preview_rename`, since it previews a rename
@@ -34,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A tool that walks many language server requests counts once against the rate limit
 - Tool call with no arguments answering "No arguments provided" for tools whose inputs are all optional
 - Invalid tool input now answered as a tool error, instead of a plain text answer
 - Starting a language server stopped every process whose command line held the server command, now only the processes this server started are touched

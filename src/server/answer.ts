@@ -66,6 +66,27 @@ export class Answer {
   }
 
   /**
+   * Gets the message of a request that failed
+   *
+   * The client answers a failed request with words, either as a string or
+   * as a response object, where a language server answers data.
+   *
+   * @static
+   * @param {unknown} result - What the request answered
+   * @returns {string | undefined} The message, or undefined when the request answered data
+   */
+  static getError(result: unknown): string | undefined {
+    if (typeof result === 'string') {
+      return result;
+    }
+    if (result && typeof result === 'object' && !Array.isArray(result) && 'content' in result) {
+      const content = (result as { content?: { text?: string }[] }).content;
+      return content?.[0]?.text ?? 'The language server request failed.';
+    }
+    return undefined;
+  }
+
+  /**
    * Builds the places of a language server answer
    *
    * @static

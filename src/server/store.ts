@@ -248,6 +248,21 @@ export class Store {
   }
 
   /**
+   * Reads the language server answers kept for a project at a commit
+   *
+   * @param {string} project - Project name
+   * @param {string} commit - Commit the answers were given on
+   * @returns {Promise<Map<string, string>>} Answers as JSON text, by request
+   */
+  async loadAnswers(project: string, commit: string): Promise<Map<string, string>> {
+    const rows = await this.getPool()<{ answer: string; request: string }[]>`
+      select request, answer::text as answer from answer_cache
+      where project = (select id from project where name = ${project}) and commit = ${commit}
+    `;
+    return new Map(rows.map((row) => [row.request, row.answer]));
+  }
+
+  /**
    * Reads the languages and projects, with this computer's checkouts as their paths
    *
    * A project with no checkout on this computer has no path, so it cannot
@@ -305,6 +320,23 @@ export class Store {
    */
   async removeRunning(pid: number): Promise<void> {
     await this.getPool()`delete from running where computer = ${this.settings.getComputer().name} and pid = ${pid}`;
+  }
+
+  /**
+   * Keeps a language server answer for a project at a commit
+   *
+   * @param {string} project - Project name
+   * @param {string} commit - Commit the answer was given on
+   * @param {string} request - Request, with paths relative to the project
+   * @param {string} answer - Answer as JSON text, with paths relative to the project
+   * @returns {Promise<void>}
+   */
+  async saveAnswer(project: string, commit: string, request: string, answer: string): Promise<void> {
+    await this.getPool()`
+      insert into answer_cache (project, commit, request, answer)
+      select id, ${commit}, ${request}, (${answer}::text)::jsonb from project where name = ${project}
+      on conflict do nothing
+    `;
   }
 
   /**

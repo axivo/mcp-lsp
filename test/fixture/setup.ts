@@ -7,7 +7,8 @@
  */
 
 import { InMemoryTransport, type JSONRPCMessage, type McpServer } from '@modelcontextprotocol/server';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,4 +111,22 @@ export async function connect(server: McpServer): Promise<Peer> {
 export async function call(peer: Peer, name: string, args?: Record<string, unknown>): Promise<ToolResult> {
   const answer = await peer.request('tools/call', args === undefined ? { name } : { arguments: args, name });
   return answer.result as ToolResult;
+}
+
+/**
+ * Copies the fixture project into a new git repository with one commit
+ *
+ * The graph tools keep answers only on a clean checkout and compare a branch
+ * with its base, so their tests need a repository of their own.
+ *
+ * @returns {string} Path of the repository
+ */
+export function getRepository(): string {
+  const directory = join(mkdtempSync(join(tmpdir(), 'mcp-lsp-repo-')), 'project');
+  cpSync(project, directory, { recursive: true });
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=test', '-c', 'init.defaultBranch=main', ...args], { cwd: directory, stdio: 'ignore' });
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'fixture');
+  return directory;
 }

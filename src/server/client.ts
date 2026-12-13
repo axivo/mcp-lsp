@@ -22,47 +22,23 @@ import {
   StreamMessageWriter
 } from 'vscode-jsonrpc/node.js';
 import {
-  CallHierarchyIncomingCallsRequest,
-  CallHierarchyOutgoingCallsRequest,
-  CallHierarchyPrepareRequest,
   ClientCapabilities,
-  CodeActionRequest,
-  CompletionRequest,
   ConfigurationParams,
   ConfigurationRequest,
-  DefinitionRequest,
   DidChangeWorkspaceFoldersNotification,
   DidOpenTextDocumentNotification,
-  DocumentColorRequest,
-  DocumentFormattingRequest,
-  DocumentLinkRequest,
-  DocumentRangeFormattingRequest,
-  DocumentSymbolRequest,
   ExitNotification,
-  FoldingRangeRequest,
-  HoverRequest,
-  ImplementationRequest,
   InitializedNotification,
   InitializeParams,
   InitializeRequest,
   InitializeResult,
-  InlayHintRequest,
-  LinkedEditingRangeRequest,
-  ReferencesRequest,
   RegistrationParams,
   RegistrationRequest,
-  RenameRequest,
-  SelectionRangeRequest,
   ServerCapabilities,
   ShowMessageParams,
   ShowMessageRequest,
   ShutdownRequest,
-  SignatureHelpRequest,
   TextDocumentItem,
-  TypeDefinitionRequest,
-  TypeHierarchyPrepareRequest,
-  TypeHierarchySubtypesRequest,
-  TypeHierarchySupertypesRequest,
   UnregistrationParams,
   UnregistrationRequest,
   WorkspaceFolder,
@@ -127,6 +103,8 @@ export class Client {
   private readonly execAsync = promisify(exec);
   private readonly readFileAsync = promisify(gracefulFs.readFile);
   private static readonly FallbackFilesLimit = 10;
+  private static readonly defaultExcludes = ['bin', 'build', 'cache', 'coverage', 'dist', 'docs', 'examples', 'log', 'node_modules', 'obj', 'out', 'target', 'temp', 'tests', 'tmp', 'vendor', 'venv'];
+  private static readonly testFolders = ['__tests__', 'spec', 'test', 'tests'];
   private static readonly shutdownWaitMs = 5000;
 
   /**
@@ -293,25 +271,7 @@ export class Client {
     if (extensions.length === 0) {
       return [];
     }
-    const excludes = [
-      'bin',
-      'build',
-      'cache',
-      'coverage',
-      'dist',
-      'docs',
-      'examples',
-      'log',
-      'node_modules',
-      'obj',
-      'out',
-      'target',
-      'temp',
-      'tests',
-      'tmp',
-      'vendor',
-      'venv'
-    ];
+    const excludes = [...Client.defaultExcludes];
     const includePatterns = [extensions.length === 1 ? `**/*${extensions[0]}` : `**/*{${extensions.join(',')}}`];
     if (patterns?.include && patterns.include.length) {
       for (const pattern of patterns.include) {
@@ -908,6 +868,37 @@ export class Client {
   }
 
   /**
+   * Lists the test folders the project's file patterns leave out
+   *
+   * The project files are opened in the language server, so a test folder
+   * left out by the patterns is one whose tests no walk can find. `tests` is
+   * left out by default, unless an include pattern names it.
+   *
+   * @param {string} languageId - Language identifier
+   * @returns {string[]} Test folder names left out, empty when none are
+   */
+  getExcludedTestFolders(languageId: string): string[] {
+    const project = this.getProject(languageId);
+    if (!project) {
+      return [];
+    }
+    const included = new Set((project.patterns?.include ?? []).flatMap((pattern) => pattern.split('/')));
+    const excluded = new Set((project.patterns?.exclude ?? []).flatMap((pattern) => pattern.split('/')));
+    return Client.testFolders.filter((folder) => excluded.has(folder) || (Client.defaultExcludes.includes(folder) && !included.has(folder)));
+  }
+
+  /**
+   * Gets the configuration of the project a language server is running
+   *
+   * @param {string} languageId - Language identifier
+   * @returns {ProjectConfig | undefined} Project configuration, or undefined when the server is not running
+   */
+  getProject(languageId: string): ProjectConfig | undefined {
+    const name = this.projectId.get(languageId);
+    return name ? this.config.getServerConfig(languageId).projects.find((project) => project.name === name) : undefined;
+  }
+
+  /**
    * Gets the project name for a specific language ID
    * 
    * Retrieves the currently active project name associated with a language server.
@@ -1000,6 +991,16 @@ export class Client {
       return this.connections.get(project);
     }
     return undefined;
+  }
+
+  /**
+   * Gets the file extensions a language server handles
+   *
+   * @param {string} languageId - Language identifier
+   * @returns {string[]} Extensions, like `.ts`
+   */
+  getServerExtensions(languageId: string): string[] {
+    return this.config.getServerConfig(languageId).extensions;
   }
 
   /**
@@ -1210,10 +1211,11 @@ export class Client {
    * @param {string} method - LSP method name (e.g., 'textDocument/completion')
    * @param {unknown} params - Method-specific parameters matching LSP specification
    * @param {AbortSignal} [signal] - Signal of the tool call, its abort sends `$/cancelRequest` to the language server
+   * @param {boolean} [counted] - Counts toward the rate limit, false for the requests of one graph walk after its first
    * @returns {Promise<unknown>} LSP response data or standardized error response
    */
-  async sendRequest(languageId: string, project: string, method: string, params: unknown, signal?: AbortSignal): Promise<unknown> {
-    if (!this.checkRateLimit(languageId)) {
+  async sendRequest(languageId: string, project: string, method: string, params: unknown, signal?: AbortSignal, counted: boolean = true): Promise<unknown> {
+    if (counted && !this.checkRateLimit(languageId)) {
       return this.response(`Rate limit exceeded for '${languageId}' language server.`);
     }
     const serverConnection = this.connections.get(project);
@@ -1250,9 +1252,10 @@ export class Client {
    * @param {string} method - LSP method name (e.g., 'textDocument/hover')
    * @param {unknown} params - Method-specific parameters with file URI
    * @param {AbortSignal} [signal] - Signal of the tool call, its abort sends `$/cancelRequest` to the language server
+   * @param {boolean} [counted] - Counts toward the rate limit, false for the requests of one graph walk after its first
    * @returns {Promise<unknown>} LSP response data or error message string
    */
-  async sendServerRequest(file: string, method: string, params: unknown, signal?: AbortSignal): Promise<unknown> {
+  async sendServerRequest(file: string, method: string, params: unknown, signal?: AbortSignal, counted: boolean = true): Promise<unknown> {
     const project = this.getServerInfo(file);
     if (!project) {
       if (this.connections.size === 0) {
@@ -1264,37 +1267,7 @@ export class Client {
     if (!languageId) {
       return 'Language server not found.';
     }
-    const methods: string[] = [
-      CallHierarchyIncomingCallsRequest.method,
-      CallHierarchyOutgoingCallsRequest.method,
-      CallHierarchyPrepareRequest.method,
-      CodeActionRequest.method,
-      CompletionRequest.method,
-      DefinitionRequest.method,
-      DocumentColorRequest.method,
-      DocumentFormattingRequest.method,
-      DocumentLinkRequest.method,
-      DocumentRangeFormattingRequest.method,
-      DocumentSymbolRequest.method,
-      FoldingRangeRequest.method,
-      HoverRequest.method,
-      ImplementationRequest.method,
-      InlayHintRequest.method,
-      LinkedEditingRangeRequest.method,
-      ReferencesRequest.method,
-      RenameRequest.method,
-      SelectionRangeRequest.method,
-      SignatureHelpRequest.method,
-      TypeDefinitionRequest.method,
-      TypeHierarchyPrepareRequest.method,
-      TypeHierarchySubtypesRequest.method,
-      TypeHierarchySupertypesRequest.method,
-      WorkspaceSymbolRequest.method
-    ];
-    if (methods.includes(method)) {
-      return this.sendRequest(languageId, project, method, params, signal);
-    }
-    return this.sendRequest(languageId, project, method, params, signal);
+    return this.sendRequest(languageId, project, method, params, signal, counted);
   }
 
   /**

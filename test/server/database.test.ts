@@ -20,19 +20,20 @@ import { Logger } from '../../dist/server/logger.js';
 import { Mcp } from '../../dist/server/mcp.js';
 import { Settings } from '../../dist/server/settings.js';
 import { Store } from '../../dist/server/store.js';
-import { call, connect, getConfigFile } from '../fixture/setup.ts';
+import { call, connect, getConfigFile, getRepository } from '../fixture/setup.ts';
 
 const migration = readFileSync(new URL('../../migrations/0001_initial_schema.sql', import.meta.url), 'utf8');
+const migrations = ['0001_initial_schema', '0002_answer_cache'].map((name) => readFileSync(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8'));
 const port = Number(process.env.LSP_TEST_DATABASE_PORT ?? 0);
 const password = process.env.LSP_TEST_DATABASE_PASSWORD ?? 'postgres';
 const schema = `lsp_test_${process.pid}`;
 
-describe('initial schema migration', () => {
+describe('migrations', () => {
   it('creates each table once and grants it', () => {
-    const tables = [...migration.matchAll(/^create table (?:if not exists )?(\w+)/gm)].map((match) => match[1]);
+    const tables = [...migrations.join('\n').matchAll(/^create table (?:if not exists )?(\w+)/gm)].map((match) => match[1]);
     assert.equal(new Set(tables).size, tables.length);
     for (const table of tables) {
-      assert.match(migration, new RegExp(`'grant [a-z, ]+ on [^']*\\b${table}\\b[^']* to %I'`), `${table} is granted`);
+      assert.match(migrations.join('\n'), new RegExp(`'grant [a-z, ]+ on [^']*\\b${table}\\b[^']* to %I'`), `${table} is granted`);
     }
   });
 
@@ -45,7 +46,8 @@ describe('initial schema migration', () => {
   });
 
   it('records its version last', () => {
-    assert.match(migration.trim(), /insert into platform_migrations \(version, name\) values \(1, 'initial_schema'\);$/);
+    assert.match(migrations[0]?.trim() ?? '', /insert into platform_migrations \(version, name\) values \(1, 'initial_schema'\);$/);
+    assert.match(migrations[1]?.trim() ?? '', /insert into platform_migrations \(version, name\) values \(2, 'answer_cache'\);$/);
   });
 });
 
@@ -75,8 +77,8 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
 
   it('builds the schema and imports a file', async () => {
     const result = await store.update(twoProjects);
-    assert.deepEqual(result.applied, [{ name: 'initial_schema', version: 1 }]);
-    assert.equal(result.currentVersion, 1);
+    assert.deepEqual(result.applied, [{ name: 'initial_schema', version: 1 }, { name: 'answer_cache', version: 2 }]);
+    assert.equal(result.currentVersion, 2);
     assert.deepEqual(result.imported, [
       { kind: 'language', name: 'typescript', state: 'imported' },
       { kind: 'project', name: 'fixture', state: 'imported' },
@@ -143,7 +145,7 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
     try {
       const answer = await call(peer, 'update', {});
       const text = answer.content[0]?.text ?? '';
-      assert.match(text, /^Schema is at version 1 of 1\.\nNothing to apply\./);
+      assert.match(text, /^Schema is at version 2 of 2\.\nNothing to apply\./);
       assert.match(text, /Read 1 languages from the database: typescript\./);
       assert.match(text, /No checkout on this computer for: elsewhere\./);
       assert.deepEqual(config.getServers(), Object.keys(loaded.servers));
@@ -175,6 +177,36 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
     const loaded = await store.loadServers();
     const fixture = Config.fromData(loaded.servers).getServerConfig('typescript').projects.find((project) => project.name === 'fixture');
     assert.deepEqual(fixture?.preferences, { insertSpaces: false, tabSize: 4 });
+  });
+
+  it('shares graph answers between sessions through the answer cache', async () => {
+    const repository = getRepository();
+    const shared = JSON.parse(readFileSync(file, 'utf8'));
+    shared.servers.typescript.projects = [{ name: 'cached', path: repository }];
+    const sharedFile = file.replace(/lsp\.json$/, 'shared.json');
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(sharedFile, JSON.stringify(shared));
+    await store.update(sharedFile);
+    const impact = async () => {
+      const loaded = await store.loadServers();
+      const config = Config.fromData(loaded.servers);
+      const logger = new Logger(config);
+      const client = new Client(config, logger, '', store);
+      const peer = await connect(new Mcp(client, config, logger, 250, '', { missing: loaded.missing, store }).createServer());
+      try {
+        await call(peer, 'start_server', { language_id: 'typescript', project: 'cached' });
+        return (await call(peer, 'get_impact', { language_id: 'typescript', symbol: 'greet' })).content[0]?.text ?? '';
+      } finally {
+        await client.shutdown();
+        await peer.close();
+      }
+    };
+    assert.match(await impact(), /, 0 of (\d+) answers from the cache$/);
+    const second = await impact();
+    const total = /of (\d+) answers/.exec(second)?.[1];
+    assert.match(second, new RegExp(`, ${total} of ${total} answers from the cache$`));
+    const rows = await admin.unsafe(`select count(*)::int as count from "${schema}".answer_cache where request like '%$ROOT/%'`);
+    assert.ok((rows[0]?.count ?? 0) > 0, 'requests are kept with paths relative to the project');
   });
 
   it('says plainly when the database is not reachable', async () => {

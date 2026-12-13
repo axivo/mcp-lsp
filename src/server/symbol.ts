@@ -132,6 +132,32 @@ export class Symbols {
   }
 
   /**
+   * Gives workspace symbols their container, from the document symbols of their file
+   *
+   * Some language servers, typescript-language-server among them, answer
+   * workspace symbols with no container name, so `Client.stopServer` would
+   * match nothing. The document symbols of the file name the container.
+   *
+   * @private
+   * @param {Target[]} targets - Workspace symbols
+   * @param {AbortSignal} [signal] - Signal of the tool call
+   * @returns {Promise<Target[]>} The symbols, named `Container.name` where the file says so
+   */
+  private async qualify(targets: Target[], signal?: AbortSignal): Promise<Target[]> {
+    const names = new Map<string, Target[]>();
+    for (const file of new Set(targets.map((target) => target.file))) {
+      const uri = Uri.fromPath(file);
+      const documents = await this.client.sendServerRequest(file, DocumentSymbolRequest.method, { textDocument: { uri } }, signal, false);
+      names.set(file, Array.isArray(documents) ? this.flatten(documents as LspSymbol[], uri) : []);
+    }
+    return targets.map((target) => {
+      const short = target.name.split('.').at(-1);
+      const found = names.get(target.file)?.find((symbol) => symbol.position.line === target.position.line && symbol.name.split('.').at(-1) === short);
+      return found && found.name.length > target.name.length ? { ...target, name: found.name } : target;
+    });
+  }
+
+  /**
    * Resolves a symbol name to the symbol it names
    *
    * @param {string} filePath - File the question is about, its symbols are searched first
@@ -165,5 +191,44 @@ export class Symbols {
     }
     const lines = Answer.write(places, `the ${scope} symbols for '${name}'`, '').split('\n');
     return [`'${name}' names ${matches.length} symbols, pass the file and line of the one you mean, or its container as Container.${name.split('.').at(-1)}:`, ...lines].join('\n');
+  }
+
+  /**
+   * Finds a symbol by name across the project of a running language server
+   *
+   * For the tools that take a name and no file. Answers the symbol when one
+   * matches, and otherwise words that list the matches or say none was found.
+   *
+   * @param {string} languageId - Language identifier of the running server
+   * @param {string} name - Symbol name, or `Container.name` for a member
+   * @param {AbortSignal} [signal] - Signal of the tool call
+   * @returns {Promise<Target | string>} The symbol, or words to answer with
+   */
+  async resolveName(languageId: string, name: string, signal?: AbortSignal): Promise<Target | string> {
+    const project = this.client.getProject(languageId);
+    if (!project) {
+      return `Language server '${languageId}' is not running.`;
+    }
+    const query = name.split('.').at(-1) ?? name;
+    const workspace = await this.client.sendRequest(languageId, project.name, WorkspaceSymbolRequest.method, { query }, signal);
+    const error = Answer.getError(workspace);
+    if (error) {
+      return error;
+    }
+    const short = name.split('.').at(-1) ?? name;
+    let candidates = this.flatten((workspace ?? []) as LspSymbol[], '').filter((target) => target.name === short || target.name.endsWith(`.${short}`));
+    if (name.includes('.')) {
+      candidates = await this.qualify(candidates, signal);
+    }
+    const matches = this.match(candidates, name);
+    if (matches.length === 1 && matches[0]) {
+      return matches[0];
+    }
+    if (!matches.length) {
+      return Answer.write([], `the symbols of project '${project.name}' for '${name}'`, `No symbol named '${name}' was found, find_symbol lists near names.`);
+    }
+    const places: Place[] = Answer.getPlaces(matches.map((match) => ({ range: { end: match.position, start: match.position }, uri: Uri.fromPath(match.file) })), project.path);
+    const lines = Answer.write(places, `the project symbols for '${name}'`, '').split('\n');
+    return [`'${name}' names ${matches.length} symbols, pass the file of the one you mean as \`file_path\`, or its container as Container.${query}:`, ...lines].join('\n');
   }
 }
