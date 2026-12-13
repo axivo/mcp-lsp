@@ -23,6 +23,7 @@ type Options = {
 };
 type Peer = {
   close: () => Promise<void>;
+  notifications: Record<string, unknown>[];
   notify: (method: string, params?: Record<string, unknown>) => Promise<void>;
   request: (method: string, params?: Record<string, unknown>) => Promise<Record<string, unknown>>;
 };
@@ -79,8 +80,12 @@ export async function connect(server: McpServer): Promise<Peer> {
   const [local, remote] = InMemoryTransport.createLinkedPair();
   const waiting = new Map<number, (message: Record<string, unknown>) => void>();
   let id = 0;
+  const notifications: Record<string, unknown>[] = [];
   local.onmessage = (message: JSONRPCMessage) => {
     const answer = message as Record<string, unknown>;
+    if (answer.id === undefined) {
+      notifications.push(answer);
+    }
     const resolve = waiting.get(answer.id as number);
     if (resolve) {
       waiting.delete(answer.id as number);
@@ -97,7 +102,7 @@ export async function connect(server: McpServer): Promise<Peer> {
   const notify = (method: string, params?: Record<string, unknown>) => local.send({ jsonrpc: '2.0', method, ...(params ? { params } : {}) } as JSONRPCMessage);
   await request('initialize', { capabilities: {}, clientInfo: { name: 'test', version: '0' }, protocolVersion: '2025-06-18' });
   await notify('notifications/initialized');
-  return { close: () => local.close(), notify, request };
+  return { close: () => local.close(), notifications, notify, request };
 }
 
 /**

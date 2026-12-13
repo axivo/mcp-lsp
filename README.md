@@ -239,7 +239,14 @@ A [public session](https://claude.ai/share/d6a5809d-0703-4f16-9c2b-a4e8d639f227)
 
 ### Skills
 
-See the available [skills](.claude/skills) Claude can use for systematic development workflows.
+With the shared database, the server serves two skills to clients that read the MCP skills extension, the way mcp-slack serves its own:
+
+- `code-graph` - Which graph tool answers which question, how to read the `Checked:` line and a weak link, and the steps before a change
+- `code-notes` - When a note is worth saving, its four kinds, and what to do with a note marked changed, moved or orphaned
+
+The skills live in the `skill` table and come from the bundled `R_001_skill` migration, so `update` brings them up to date with each release. The guidance stays out of the tool descriptions, so listing the tools costs no more.
+
+Long walks, `get_impact`, `get_trace`, `get_tests`, `get_overview`, `get_hotspots` and `get_changes`, report each step as a progress notification when the client sends a `progressToken`.
 
 ## MCP Tools
 

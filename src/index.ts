@@ -131,6 +131,7 @@ async function main(): Promise<void> {
   const logger = new Logger(config);
   const client = new Client(config, logger, defaultQuery, database?.store);
   const mcp = new Mcp(client, config, logger, defaultLimit, defaultQuery, database && { file: filePath, missing: database.missing, store: database.store });
+  await mcp.loadSkills();
   serveStdio(() => mcp.createServer());
 }
 

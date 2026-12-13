@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Answer cache in the shared database, migration `0002_answer_cache`, keeping each language server answer by project and commit on a clean checkout
 - `Container.name` lookup for language servers that answer workspace symbols without a container name
 - Notes on symbols, files and projects with `save_note`, `get_notes` and `withdraw_note`, migration `0003_note`, each note marked when its code changed, moved or is gone, and a notes line in `get_symbol`, `get_impact` and `get_hover`
+- Skills `code-graph` and `code-notes` served from the `skill` table through the MCP skills extension, migrations `0004_skill` and `R_001_skill`
+- Progress notifications on the graph walks when the client sends a `progressToken`
 - Project `preferences` with `tabSize` and `insertSpaces`, used by `preview_format` and `preview_range_format` in place of a fixed two spaces
 
 ### Changed

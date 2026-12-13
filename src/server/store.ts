@@ -375,6 +375,16 @@ export class Store {
   }
 
   /**
+   * Reads the skills the server serves
+   *
+   * @returns {Promise<{ body: string; description: string; name: string }[]>} Skills by name
+   */
+  async loadSkills(): Promise<{ body: string; description: string; name: string }[]> {
+    const rows = await this.getPool()<{ body: string; description: string; name: string }[]>`select name, description, body from skill order by name`;
+    return rows.map((row) => ({ body: row.body, description: row.description, name: row.name }));
+  }
+
+  /**
    * Forgets a language server that stopped
    *
    * @param {number} pid - Process id of the language server

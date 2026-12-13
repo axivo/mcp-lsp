@@ -109,4 +109,20 @@ describe('graph tools', () => {
   it('get_changes says when a base is unknown', async () => {
     assert.match(await ask('get_changes', { base: 'no-such-branch' }), /^No merge base between 'no-such-branch' and HEAD/);
   });
+
+  it('reports each step of a walk as progress when the client sends a progress token', async () => {
+    const before = peer.notifications.length;
+    await peer.request('tools/call', { _meta: { progressToken: 'walk-1' }, arguments: { depth: 2, language_id: 'typescript', symbol: 'greet' }, name: 'get_impact' });
+    const progress = peer.notifications.slice(before).filter((message) => message.method === 'notifications/progress').map((message) => message.params as { message: string; progress: number; progressToken: string; total?: number });
+    assert.ok(progress.length > 0, 'at least one progress notification');
+    assert.ok(progress.every((step) => step.progressToken === 'walk-1' && step.progress >= 1 && typeof step.message === 'string'));
+    assert.match(progress[0]?.message ?? '', /^level 1: callers of greet$/);
+  });
+
+  it('sends no progress when the client sends no token', async () => {
+    const before = peer.notifications.length;
+    await ask('get_impact', { symbol: 'greet' });
+    assert.equal(peer.notifications.slice(before).filter((message) => message.method === 'notifications/progress').length, 0);
+  });
+
 });

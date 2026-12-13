@@ -7,6 +7,7 @@
  */
 
 import { McpServer, type ServerContext } from '@modelcontextprotocol/server';
+import { memorySkillFiles, type SkillCatalog, SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
 import { relative, resolve } from 'node:path';
 import {
   CodeActionParams,
@@ -55,9 +56,10 @@ import { z } from 'zod';
 import { Answer } from './answer.js';
 import { Client, Response } from './client.js';
 import { Config } from './config.js';
-import { Graph } from './graph.js';
+import { Graph, type Progress } from './graph.js';
 import { Logger } from './logger.js';
 import { Notes } from './note.js';
+import { Skill } from './skill.js';
 import type { Store } from './store.js';
 import { Symbols, type Target } from './symbol.js';
 import { McpTool } from './tool.js';
@@ -157,6 +159,7 @@ export class Mcp {
   private logger: Logger;
   private notes: Notes;
   private query: string;
+  private skills: SkillCatalog | undefined;
   private symbols: Symbols;
   private tool: McpTool;
   /**
@@ -314,6 +317,27 @@ export class Mcp {
   }
 
   /**
+   * Builds the progress reporter of a tool call, when the client asked for progress
+   *
+   * A client asks by sending a `progressToken`. Each step of a walk then
+   * reaches it as a `notifications/progress` notification. A failed
+   * notification never fails the walk.
+   *
+   * @private
+   * @param {ServerContext} ctx - Request context
+   * @returns {Progress | undefined} The reporter, or nothing when no token was sent
+   */
+  private getProgress(ctx: ServerContext): Progress | undefined {
+    const token = ctx.mcpReq._meta?.progressToken;
+    if (token === undefined) {
+      return undefined;
+    }
+    return (progress, total, message) => {
+      ctx.mcpReq.notify({ method: 'notifications/progress', params: { message, progress, progressToken: token, ...(total === undefined ? {} : { total }) } }).catch(() => undefined);
+    };
+  }
+
+  /**
    * Finds what a tool call is about: a symbol by name, or a position or range in a file
    *
    * @private
@@ -404,7 +428,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetChanges(args: Input<'getChanges'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.changes(args.language_id, args.base, args.limit, ctx.mcpReq.signal);
+    return await this.graph.changes(args.language_id, args.base, args.limit, ctx.mcpReq.signal, this.getProgress(ctx));
   }
 
   /**
@@ -590,7 +614,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetHotspots(args: Input<'getHotspots'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.hotspots(args.language_id, args.limit, ctx.mcpReq.signal);
+    return await this.graph.hotspots(args.language_id, args.limit, ctx.mcpReq.signal, this.getProgress(ctx));
   }
 
   /**
@@ -630,7 +654,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetImpact(args: Input<'getImpact'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.impact(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal, undefined, (target) => this.notes.line(target, ctx.mcpReq.signal));
+    return await this.graph.impact(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal, this.getProgress(ctx), (target) => this.notes.line(target, ctx.mcpReq.signal));
   }
 
   /**
@@ -772,7 +796,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetOverview(args: Input<'getOverview'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.overview(args.language_id, args.limit, ctx.mcpReq.signal);
+    return await this.graph.overview(args.language_id, args.limit, ctx.mcpReq.signal, this.getProgress(ctx));
   }
 
   /**
@@ -1135,7 +1159,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetTests(args: Input<'getTests'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.tests(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal);
+    return await this.graph.tests(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal, this.getProgress(ctx));
   }
 
   /**
@@ -1147,7 +1171,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetTrace(args: Input<'getTrace'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.trace(args.language_id, args.from, args.to, args.file_path, args.depth, ctx.mcpReq.signal);
+    return await this.graph.trace(args.language_id, args.from, args.to, args.file_path, args.depth, ctx.mcpReq.signal, this.getProgress(ctx));
   }
 
   /**
@@ -1506,7 +1530,31 @@ export class Mcp {
   createServer(): McpServer {
     const server = new McpServer({ name: 'mcp-lsp', version: Client.version() }, { capabilities: { logging: {}, tools: {} }, logger: this.logger });
     this.registerAll(server);
+    this.skills?.attach(server);
     this.logger.addServer(server);
     return server;
+  }
+
+  /**
+   * Loads the skills the server serves, once, before the first connection
+   *
+   * The skills are the rows of the `skill` table of the shared database. A
+   * failure, or no database, leaves the server without skills and with all
+   * its tools.
+   *
+   * @returns {Promise<void>}
+   */
+  async loadSkills(): Promise<void> {
+    if (!this.database) {
+      return;
+    }
+    try {
+      const files = Skill.getFiles(await this.database.store.loadSkills());
+      if (Object.keys(files).length > 0) {
+        this.skills = await SkillsExtension.load(memorySkillFiles(files), { onWarning: (warning) => this.logger.warn(`Skill ${warning.path}: ${warning.message}`) });
+      }
+    } catch (error) {
+      this.logger.warn(`Skills not loaded: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 }

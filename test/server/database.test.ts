@@ -24,7 +24,7 @@ import { Store } from '../../dist/server/store.js';
 import { call, connect, getConfigFile, getRepository } from '../fixture/setup.ts';
 
 const migration = readFileSync(new URL('../../migrations/0001_initial_schema.sql', import.meta.url), 'utf8');
-const migrations = ['0001_initial_schema', '0002_answer_cache', '0003_note'].map((name) => readFileSync(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8'));
+const migrations = ['0001_initial_schema', '0002_answer_cache', '0003_note', '0004_skill'].map((name) => readFileSync(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8'));
 const port = Number(process.env.LSP_TEST_DATABASE_PORT ?? 0);
 const password = process.env.LSP_TEST_DATABASE_PASSWORD ?? 'postgres';
 const schema = `lsp_test_${process.pid}`;
@@ -78,8 +78,8 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
 
   it('builds the schema and imports a file', async () => {
     const result = await store.update(twoProjects);
-    assert.deepEqual(result.applied, [{ name: 'initial_schema', version: 1 }, { name: 'answer_cache', version: 2 }, { name: 'note', version: 3 }]);
-    assert.equal(result.currentVersion, 3);
+    assert.deepEqual(result.applied, [{ name: 'initial_schema', version: 1 }, { name: 'answer_cache', version: 2 }, { name: 'note', version: 3 }, { name: 'skill', version: 4 }, { name: 'skill', version: 0 }]);
+    assert.equal(result.currentVersion, 4);
     assert.deepEqual(result.imported, [
       { kind: 'language', name: 'typescript', state: 'imported' },
       { kind: 'project', name: 'fixture', state: 'imported' },
@@ -146,7 +146,7 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
     try {
       const answer = await call(peer, 'update', {});
       const text = answer.content[0]?.text ?? '';
-      assert.match(text, /^Schema is at version 3 of 3\.\nNothing to apply\./);
+      assert.match(text, /^Schema is at version 4 of 4\.\nNothing to apply\./);
       assert.match(text, /Read 1 languages from the database: typescript\./);
       assert.match(text, /No checkout on this computer for: elsewhere\./);
       assert.deepEqual(config.getServers(), Object.keys(loaded.servers));
@@ -264,6 +264,24 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
     assert.equal(withdrawn, `Note #${first} is not a note in force in project 'noted'.`);
     assert.match(after ?? '', /^2 notes on greet\.ts, 1 orphaned:$/m);
     assert.doesNotMatch(after ?? '', new RegExp(`#${first} `));
+  });
+
+  it('serves the bundled skills from the skill table', async () => {
+    assert.deepEqual((await store.loadSkills()).map((row) => row.name), ['code-graph', 'code-notes']);
+    const loaded = await store.loadServers();
+    const config = Config.fromData(loaded.servers);
+    const logger = new Logger(config);
+    const client = new Client(config, logger, '', store);
+    const mcp = new Mcp(client, config, logger, 250, '', { missing: loaded.missing, store });
+    await mcp.loadSkills();
+    const peer = await connect(mcp.createServer());
+    try {
+      const answer = await peer.request('skills/list');
+      const skills = (answer.result as { skills: { frontmatter: { name: string } }[] }).skills;
+      assert.deepEqual(skills.map((skill) => skill.frontmatter.name).sort(), ['code-graph', 'code-notes']);
+    } finally {
+      await peer.close();
+    }
   });
 
   it('says plainly when the database is not reachable', async () => {
