@@ -43,6 +43,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A language server that exits while starting fails the start at once, naming its exit code and the last lines it wrote, instead of waiting for `timeoutMs`; a failed start no longer leaves the project looking started
+- A start that fails on a missing `tsserver.js`, as with TypeScript 7, names the `configuration.tsserver.path` fix
+- A tool with no language server running for its file says so and names `start_server`, instead of saying no symbol was found
 - A started language server is no longer killed when `timeoutMs` has passed since its start: the time limit of the initialization was never cleared, so every server stopped ten minutes in by default
 - A `symbol` whose range starts above its name, like a decorated class in pyright, is found on the line of its name instead of landing on the decorator
 - `get_hover` by `symbol` asks at the first use of the symbol when the language server shows nothing on its declaration, as bash-language-server does

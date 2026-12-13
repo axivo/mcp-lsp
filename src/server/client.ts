@@ -10,7 +10,7 @@ import { deepmerge } from 'deepmerge-ts';
 import fg from 'fast-glob';
 import gracefulFs from 'graceful-fs';
 import { ChildProcess, exec, spawn } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { basename, extname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import pLimit from 'p-limit';
@@ -99,7 +99,9 @@ export class Client {
   private query: string;
   private rateLimiter: Map<string, number> = new Map();
   private serverStartTimes: Map<string, number> = new Map();
+  private stderrTail: Map<string, string[]> = new Map();
   private store: Store | undefined;
+  private static readonly stderrLines = 8;
   private readonly execAsync = promisify(exec);
   private readonly readFileAsync = promisify(gracefulFs.readFile);
   private static readonly FallbackFilesLimit = 10;
@@ -475,12 +477,16 @@ export class Client {
       }, serverConfig.settings.timeoutMs);
     });
     try {
+      const exited = new Promise<InitializeResult>((_, reject) => {
+        serverConnection.process.once('exit', (code, signal) => reject(new Error(`The language server exited while starting, with ${code === null ? `signal ${signal}` : `code ${code}`}`)));
+      });
       const initializeResult = await Promise.race([
         serverConnection.connection.sendRequest(
           InitializeRequest.method,
           initParams,
           tokenSource.token
         ),
+        exited,
         timeout
       ]) as InitializeResult;
       serverConnection.capabilities = initializeResult.capabilities;
@@ -834,6 +840,9 @@ export class Client {
       const languageId = this.getLanguageId(project);
       for (const line of chunk.split(/\r?\n/).filter((text) => text.trim())) {
         this.logger.log({ languageId: languageId ?? project, level: 'debug', message: `Language server stderr: ${line}` });
+        const tail = this.stderrTail.get(project) ?? [];
+        tail.push(line.trim());
+        this.stderrTail.set(project, tail.slice(-Client.stderrLines));
       }
     });
   }
@@ -1260,10 +1269,13 @@ export class Client {
   async sendServerRequest(file: string, method: string, params: unknown, signal?: AbortSignal, counted: boolean = true): Promise<unknown> {
     const project = this.getServerInfo(file);
     if (!project) {
+      const extension = extname(file);
+      const language = this.config.getServers().find((id) => this.config.getServerConfig(id).extensions.includes(extension));
+      const start = language ? `start_server with language_id '${language}' starts one` : `no language in the configuration handles '${extension || basename(file)}' files`;
       if (this.connections.size === 0) {
-        return 'No language servers are currently running.';
+        return `No language server is running, so nothing can answer for '${basename(file)}': ${start}.`;
       }
-      return `File '${file}' does not belong to running language server.`;
+      return `No running language server has '${file}' in its project: ${start}, or pass a file of the running project.`;
     }
     const languageId = this.getLanguageId(project);
     if (!languageId) {
@@ -1327,6 +1339,7 @@ export class Client {
           }
         }
       }
+      this.stderrTail.delete(config.project.name);
       const childProcess = spawn(config.server.command, config.server.args, {
         cwd: config.project.path,
         env: { ...process.env, ...config.server.env },
@@ -1358,7 +1371,27 @@ export class Client {
         time: `${elapsed}ms`
       });
     } catch (error) {
-      return this.response(`Failed to start '${languageId}' language server: ${error}`);
+      const name = config.project.name;
+      const failed = this.connections.get(name);
+      if (failed && !failed.process.killed && failed.process.exitCode === null) {
+        failed.process.kill('SIGKILL');
+      }
+      if (this.projectId.get(languageId) === name) {
+        this.projectId.delete(languageId);
+      }
+      this.connections.delete(name);
+      this.serverStartTimes.delete(name);
+      const wrote = this.stderrTail.get(name) ?? [];
+      this.stderrTail.delete(name);
+      const message = error instanceof Error ? error.message : String(error);
+      const lines = [`Failed to start '${languageId}' language server: ${message}`];
+      if (wrote.length) {
+        lines.push('It wrote:', ...wrote);
+      }
+      if (/tsserver\.js/.test([message, ...wrote].join('\n'))) {
+        lines.push('The TypeScript of the project has no tsserver.js, as TypeScript 7 does not. Set `configuration.tsserver.path` of the language to the tsserver.js of a TypeScript 5 install, as the README shows, then start the server again.');
+      }
+      return this.response(lines.join('\n'));
     }
   }
 

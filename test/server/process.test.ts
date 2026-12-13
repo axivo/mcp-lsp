@@ -9,10 +9,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { Client } from '../../dist/server/client.js';
 import { Logger } from '../../dist/server/logger.js';
-import { getConfig } from '../fixture/setup.ts';
+import { Mcp } from '../../dist/server/mcp.js';
+import { call, connect, getConfig, project } from '../fixture/setup.ts';
 
 /**
  * Tells whether a process is still running
@@ -89,4 +91,22 @@ test('a server that writes more to stderr than a pipe holds still starts, and it
   const child = (client as unknown as { connections: Map<string, { process: { stderr: { destroyed: boolean } } }> }).connections.get('fixture')?.process;
   await client.stopServer('fixture');
   assert.equal(child?.stderr.destroyed, true);
+});
+
+test('a server that exits while starting is named with what it wrote, and the tools then say none is running', async () => {
+  const config = getConfig({ env: { FIXTURE_FAIL: 'The TypeScript of the workspace (TypeScript 7.0.2) provides no tsserver.js' } });
+  const logger = new Logger(config);
+  const client = new Client(config, logger, '');
+  const peer = await connect(new Mcp(client, config, logger, 250, '').createServer());
+  try {
+    const started = await client.startServer('typescript', 'fixture');
+    const text = started.content[0]?.text ?? '';
+    assert.match(text, /^Failed to start 'typescript' language server: The language server exited while starting, with code 1\nIt wrote:\nThe TypeScript of the workspace \(TypeScript 7\.0\.2\) provides no tsserver\.js\n/);
+    assert.match(text, /Set `configuration\.tsserver\.path` of the language to the tsserver\.js of a TypeScript 5 install/);
+    assert.equal(client.isServerRunning('typescript'), false);
+    const hover = await call(peer, 'get_hover', { file_path: join(project, 'greet.ts'), symbol: 'greet' });
+    assert.equal(hover.content[0]?.text, "No language server is running, so nothing can answer for 'greet.ts': start_server with language_id 'typescript' starts one.");
+  } finally {
+    await peer.close();
+  }
 });

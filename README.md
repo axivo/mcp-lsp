@@ -109,6 +109,16 @@ For example, `pyright-langserver` requires the following settings:
 }
 ```
 
+`typescript-language-server` starts on the `tsserver.js` of the project's own TypeScript. TypeScript 7 ships none, and some versions of the language server then fail to start instead of falling back to their own TypeScript. `start_server` says so when it fails this way, and the fix is the path of a TypeScript 5 install:
+
+```json
+"configuration": {
+  "tsserver": {
+    "path": "/usr/local/lib/node_modules/typescript/lib/tsserver.js"
+  }
+}
+```
+
 #### Optional Language Server Settings
 
 These settings control LSP protocol behavior and server compatibility:

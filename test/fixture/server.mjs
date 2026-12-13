@@ -14,7 +14,8 @@
  * `string`, markdown `MarkupContent` otherwise, and `uses` answers null on a
  * declaring line, as bash-language-server does. With `FIXTURE_WIDE=1` the
  * document symbols are flat and start a line above the name, as pyright
- * starts a decorated class at its decorator.
+ * starts a decorated class at its decorator. `FIXTURE_FAIL` is written to
+ * stderr before the stand-in exits with code 1, as a server that cannot start.
  *
  * @module test/fixture/server
  * @author AXIVO
@@ -132,6 +133,10 @@ function getWord(uri, position) {
   return word ? word[0] : undefined;
 }
 
+if (process.env.FIXTURE_FAIL) {
+  process.stderr.write(`${process.env.FIXTURE_FAIL}\n`);
+  process.exit(1);
+}
 if (stubborn) {
   process.on('SIGTERM', () => undefined);
 }

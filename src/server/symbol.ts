@@ -181,14 +181,19 @@ export class Symbols {
     const file = resolve(filePath);
     const uri = Uri.fromPath(file);
     const documents = await this.client.sendServerRequest(file, DocumentSymbolRequest.method, { textDocument: { uri } }, signal);
-    if (typeof documents === 'string') {
-      return documents;
+    const failed = Answer.getError(documents);
+    if (failed !== undefined) {
+      return failed;
     }
     let matches = Array.isArray(documents) ? this.match(this.flatten(documents as LspSymbol[], uri), name) : [];
     let scope = 'file';
     if (!matches.length) {
       const query = name.split('.').at(-1) ?? name;
       const workspace = await this.client.sendServerRequest(file, WorkspaceSymbolRequest.method, { query }, signal);
+      const lost = Answer.getError(workspace);
+      if (lost !== undefined) {
+        return lost;
+      }
       matches = Array.isArray(workspace) ? this.match(this.flatten(workspace as LspSymbol[], uri), name) : [];
       scope = 'project';
     }

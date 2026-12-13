@@ -64,7 +64,7 @@ test('a message answers as plain text, as in 1.1.0', async () => {
 test('a file no running server owns answers in words, with no language server started', async () => {
   const peer = await connect(mcp.createServer());
   const result = await call(peer, 'get_hover', { character: 0, file_path: '/nowhere/a.ts', line: 0 });
-  assert.equal(result.content[0]?.text, 'No language servers are currently running.');
+  assert.equal(result.content[0]?.text, "No language server is running, so nothing can answer for 'a.ts': start_server with language_id 'typescript' starts one.");
   await peer.close();
 });
 
