@@ -34,7 +34,6 @@
     "@modelcontextprotocol/server": "^2.5.0",
     "deepmerge-ts": "^7.1.0",
     "fast-glob": "^3.3.0",
-    "find-process": "^2.0.0",
     "graceful-fs": "^4.2.0",
     "p-limit": "^7.1.0",
     "vscode-jsonrpc": "^8.2.0",

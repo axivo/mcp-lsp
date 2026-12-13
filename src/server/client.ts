@@ -8,7 +8,6 @@
 
 import { deepmerge } from 'deepmerge-ts';
 import fg from 'fast-glob';
-import find, { ProcessInfo } from 'find-process';
 import gracefulFs from 'graceful-fs';
 import { ChildProcess, exec, spawn } from 'node:child_process';
 import { isAbsolute, join } from 'node:path';
@@ -1137,7 +1136,9 @@ export class Client {
    * 
    * Spawns child process, creates JSON-RPC connection, initializes LSP protocol,
    * sets up file caching, and configures process lifecycle handlers.
-   * Prevents duplicate server instances for the same language.
+   * Prevents duplicate server instances for the same language. Only the process
+   * spawned here is tracked, by its pid, so another process running the same
+   * command, such as an editor's language server, is left alone.
    * 
    * @param {string} languageId - Language identifier for server configuration lookup
    * @param {string} [project] - Optional project name to start, defaults to first configured project
@@ -1170,12 +1171,6 @@ export class Client {
           }
         }
       }
-      const processes = await (find as unknown as {
-        default: (by: string, value: string) => Promise<ProcessInfo[]>
-      }).default('name', config.server.command);
-      processes.forEach((proc: ProcessInfo) => {
-        process.kill(proc.pid, 'SIGTERM');
-      });
       const childProcess = spawn(config.server.command, config.server.args, {
         cwd: config.project.path,
         env: { ...process.env, ...config.server.env },
