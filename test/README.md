@@ -37,8 +37,9 @@ The server with the language server stand-in, which needs no database:
 | `server/graph.test.ts`       | The code graph tools walk callers, paths, tests and imports, and cache answers on a clean commit    |
 | `server/hierarchy.test.ts`   | A type hierarchy lists both directions in one call, or one when asked                               |
 | `server/hover.test.ts`       | A hover works with or without a configuration for the language server                               |
-| `server/mcp.test.ts`         | The server registers every tool with a title and annotations, and a missing input is refused        |
+| `server/mcp.test.ts`         | Every tool has a title, annotations and an output schema, and the bridge's errors say what to do    |
 | `server/process.test.ts`     | A server that ignores SIGTERM is killed, and another process with the same command is left alone    |
+| `server/real.test.ts`        | Three real language servers answer as the tools expect, each skipped when not on PATH               |
 | `server/skill.test.ts`       | A skill row becomes a `SKILL.md` file with its front matter                                         |
 | `server/store.test.ts`       | Running servers, the last project, the answer cache and notes, with a store kept in memory          |
 | `server/symbol.test.ts`      | A symbol is found by name in the file or the project, and an ambiguous name lists the matches       |
@@ -65,9 +66,17 @@ The tests skip, with the reason, when no settings file is found ("no database co
 
 To check a fresh install, the administrator runs the `update` tool once as the owner of the schema, as the [README](../README.md#shared-database) says, then `npm test`.
 
-### What Is Not Tested
+### The Real Language Server Tests
 
-Real language servers are not started: the stand-in answers as they do for the parts the tools use. The answers of a real language server are checked by hand against a running one.
+`server/real.test.ts` starts `typescript-language-server`, `pyright-langserver` and `bash-language-server` from PATH against the small projects in `test/fixture/real/`, for what only a real server shows:
+
+- A server keeps running past its request timeout, which once killed every server `timeoutMs` after it started
+- An import that typescript-language-server lists as a workspace symbol is not a second match of the class it imports
+- Lines count from 1 in the inputs and the text, and from 0 in the raw answer of `structuredContent`, as the protocol sends it
+- A class pyright answers from its decorator line is found on its class line
+- A function hover bash-language-server answers only at a use still comes back for the declaration, and a null answer is one sentence
+
+Each test skips, naming the command, when its server is not on PATH. The servers are not dependencies of this package; install them where the tests should run them, for example with `npm install --global typescript typescript-language-server pyright bash-language-server`.
 
 ### Adding a Test
 

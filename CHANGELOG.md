@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Cancellation of a tool call reaches the language server as a `$/cancelRequest` notification
 - Test suite run by `npm test` alone, with no variable to set, covering the tools, the language server bridge, the code graph, notes and skills, with a store kept in memory and a check of the migrations read as text
+- Tests against real `typescript-language-server`, `pyright-langserver` and `bash-language-server` from PATH, on small fixture projects, each skipped when its server is not installed
 - Database tests that run against the database of the settings file when there is one, inside a transaction that is always rolled back, and skip with the reason when none is configured or its schema is not installed
 - Tool titles and annotations, with `stop_server` marked destructive and every `get_*` and `preview_*` tool marked read only
 - `symbol` input on the 15 tools that take a position or a range, resolved through document then workspace symbols, listing the matches when a name matches several symbols
