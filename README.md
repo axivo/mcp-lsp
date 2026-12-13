@@ -189,6 +189,8 @@ The database also remembers the last project each computer started for a languag
 
 Without a settings file the server reads `LSP_FILE_PATH` as before.
 
+`npm test` alone runs every test. When a settings file names a database, the database tests run against it as its configured login, inside a transaction that is always rolled back, and they never install or change the schema. With no database configured they skip. [test/README.md](test/README.md) lists what each test checks.
+
 ## Code Graph
 
 Eight tools answer questions about how code connects, built from the language server's own answers rather than a separate index: `find_symbol`, `get_symbol`, `get_impact`, `get_trace`, `get_tests`, `get_overview`, `get_hotspots` and `get_changes`. Each takes a symbol by name, like `stopServer` or `Client.stopServer`, and pass `file_path` when a name matches several symbols.

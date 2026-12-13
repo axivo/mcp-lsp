@@ -9,7 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Cancellation of a tool call reaches the language server as a `$/cancelRequest` notification
-- Test suite run with `node --test`, covering the tool schemas, the server factory and request cancellation
+- Test suite run by `npm test` alone, with no variable to set, covering the tools, the language server bridge, the code graph, notes and skills, with a store kept in memory and a check of the migrations read as text
+- Database tests that run against the database of the settings file when there is one, inside a transaction that is always rolled back, and skip with the reason when none is configured or its schema is not installed
 - Tool titles and annotations, with `stop_server` marked destructive and every `get_*` and `preview_*` tool marked read only
 - `symbol` input on the 15 tools that take a position or a range, resolved through document then workspace symbols, listing the matches when a name matches several symbols
 - `get_editor_feature` tool, holding colors, folding ranges, highlights, linked editing range, selection range, semantic tokens and the four resolve tools
