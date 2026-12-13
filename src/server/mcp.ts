@@ -57,6 +57,7 @@ import { Client, Response } from './client.js';
 import { Config } from './config.js';
 import { Graph } from './graph.js';
 import { Logger } from './logger.js';
+import { Notes } from './note.js';
 import type { Store } from './store.js';
 import { Symbols, type Target } from './symbol.js';
 import { McpTool } from './tool.js';
@@ -154,6 +155,7 @@ export class Mcp {
   private graph: Graph;
   private limit: number;
   private logger: Logger;
+  private notes: Notes;
   private query: string;
   private symbols: Symbols;
   private tool: McpTool;
@@ -173,6 +175,7 @@ export class Mcp {
     get_implementations: { capability: 'implementationProvider', method: 'getImplementations' },
     get_inlay_hints: { capability: 'inlayHintProvider', method: 'getInlayHints' },
     get_links: { capability: 'documentLinkProvider', method: 'getLinks' },
+    get_notes: { capability: 'documentSymbolProvider', method: 'getNotes' },
     get_overview: { capability: 'documentSymbolProvider', method: 'getOverview' },
     get_project_files: { capability: 'serverOperations', method: 'getProjectFiles' },
     get_project_symbols: { capability: 'workspaceSymbolProvider', method: 'getProjectSymbols' },
@@ -192,9 +195,11 @@ export class Mcp {
     preview_range_format: { capability: 'documentRangeFormattingProvider', method: 'previewRangeFormat' },
     preview_rename: { capability: 'renameProvider', method: 'previewRename' },
     restart_server: { capability: 'serverOperations', method: 'restartServer' },
+    save_note: { capability: 'documentSymbolProvider', method: 'saveNote' },
     start_server: { capability: 'serverOperations', method: 'startServer' },
     stop_server: { capability: 'serverOperations', method: 'stopServer' },
-    update: { capability: 'serverOperations', method: 'update' }
+    update: { capability: 'serverOperations', method: 'update' },
+    withdraw_note: { capability: 'serverOperations', method: 'withdrawNote' }
   };
 
   /**
@@ -216,6 +221,7 @@ export class Mcp {
     this.query = query;
     this.symbols = new Symbols(client);
     this.graph = new Graph(client, this.symbols, database?.store);
+    this.notes = new Notes(client, this.symbols, database?.store);
     this.tool = new McpTool(limit, query);
   }
 
@@ -607,7 +613,12 @@ export class Mcp {
       position: target.position,
       textDocument: { uri: Uri.fromPath(target.file) }
     };
-    return await this.client.sendServerRequest(target.file, HoverRequest.method, params, ctx.mcpReq.signal);
+    const result = await this.client.sendServerRequest(target.file, HoverRequest.method, params, ctx.mcpReq.signal);
+    const noteLine = args.symbol ? await this.notes.line(target, ctx.mcpReq.signal) : undefined;
+    if (!noteLine || Answer.getError(result) !== undefined) {
+      return result;
+    }
+    return `${typeof result === 'string' ? result : JSON.stringify(result)}\n${noteLine}`;
   }
 
   /**
@@ -619,7 +630,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetImpact(args: Input<'getImpact'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.impact(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal);
+    return await this.graph.impact(args.language_id, args.symbol, args.file_path, args.depth, ctx.mcpReq.signal, undefined, (target) => this.notes.line(target, ctx.mcpReq.signal));
   }
 
   /**
@@ -738,6 +749,18 @@ export class Mcp {
       textDocument: { uri: Uri.fromPath(args.file_path) }
     };
     return await this.client.sendServerRequest(args.file_path, DocumentLinkRequest.method, params, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Lists the notes on a symbol, a file or the project
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the language server requests
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleGetNotes(args: Input<'getNotes'>, ctx: ServerContext): Promise<unknown> {
+    return await this.notes.list(args.language_id, args.symbol, args.file_path, ctx.mcpReq.signal);
   }
 
   /**
@@ -1023,7 +1046,7 @@ export class Mcp {
    * @returns {Promise<string>} Answer lines
    */
   private async handleGetSymbol(args: Input<'getSymbol'>, ctx: ServerContext): Promise<unknown> {
-    return await this.graph.symbol(args.language_id, args.symbol, args.file_path, ctx.mcpReq.signal);
+    return await this.graph.symbol(args.language_id, args.symbol, args.file_path, ctx.mcpReq.signal, (target) => this.notes.line(target, ctx.mcpReq.signal));
   }
 
   /**
@@ -1300,6 +1323,18 @@ export class Mcp {
   }
 
   /**
+   * Saves a note on a symbol, a file or the project
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @param {ServerContext} ctx - Request context, its signal cancels the language server requests
+   * @returns {Promise<string>} Answer lines
+   */
+  private async handleSaveNote(args: Input<'saveNote'>, ctx: ServerContext): Promise<unknown> {
+    return await this.notes.save({ body: args.body, filePath: args.file_path, kind: args.kind, languageId: args.language_id, link: args.link, replaces: args.replaces, symbol: args.symbol }, ctx.mcpReq.signal);
+  }
+
+  /**
    * Starts a language server for specified language and project
    *
    * Initializes new language server instance with project configuration,
@@ -1333,6 +1368,7 @@ export class Mcp {
     }
     return `Successfully stopped '${args.language_id}' language server.`;
   }
+
   /**
    * Brings the database up to date and reads the languages and projects again
    *
@@ -1361,7 +1397,16 @@ export class Mcp {
     }
     return lines.join('\n');
   }
-
+  /**
+   * Withdraws a note
+   *
+   * @private
+   * @param {object} args - Tool arguments
+   * @returns {Promise<string>} Answer line
+   */
+  private async handleWithdrawNote(args: Input<'withdrawNote'>): Promise<unknown> {
+    return await this.notes.withdraw(args.language_id, args.id);
+  }
 
   /**
    * Creates a paginated MCP response with standardized pagination metadata
@@ -1404,6 +1449,7 @@ export class Mcp {
     server.registerTool('get_implementations', this.tool.getImplementations(), this.guard('get_implementations', this.handleGetImplementations.bind(this)));
     server.registerTool('get_inlay_hints', this.tool.getInlayHints(), this.guard('get_inlay_hints', this.handleGetInlayHints.bind(this)));
     server.registerTool('get_links', this.tool.getLinks(), this.guard('get_links', this.handleGetLinks.bind(this)));
+    server.registerTool('get_notes', this.tool.getNotes(), this.guard('get_notes', this.handleGetNotes.bind(this)));
     server.registerTool('get_overview', this.tool.getOverview(), this.guard('get_overview', this.handleGetOverview.bind(this)));
     server.registerTool('get_project_files', this.tool.getProjectFiles(), this.guard('get_project_files', this.handleGetProjectFiles.bind(this)));
     server.registerTool('get_project_symbols', this.tool.getProjectSymbols(), this.guard('get_project_symbols', this.handleGetProjectSymbols.bind(this)));
@@ -1423,9 +1469,11 @@ export class Mcp {
     server.registerTool('preview_range_format', this.tool.previewRangeFormat(), this.guard('preview_range_format', this.handlePreviewRangeFormat.bind(this)));
     server.registerTool('preview_rename', this.tool.previewRename(), this.guard('preview_rename', this.handlePreviewRename.bind(this)));
     server.registerTool('restart_server', this.tool.restartServer(), this.guard('restart_server', this.handleRestartServer.bind(this)));
+    server.registerTool('save_note', this.tool.saveNote(), this.guard('save_note', this.handleSaveNote.bind(this)));
     server.registerTool('start_server', this.tool.startServer(), this.guard('start_server', this.handleStartServer.bind(this)));
     server.registerTool('stop_server', this.tool.stopServer(), this.guard('stop_server', this.handleStopServer.bind(this)));
     server.registerTool('update', this.tool.update(), this.guard('update', this.handleUpdate.bind(this)));
+    server.registerTool('withdraw_note', this.tool.withdrawNote(), this.guard('withdraw_note', this.handleWithdrawNote.bind(this)));
   }
 
   /**

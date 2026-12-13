@@ -207,6 +207,7 @@
       }
     },
     "usage": [
+      "Adds a line on the notes left on the symbol, when the shared database holds some",
       "Pass `symbol` by name instead of a position, a name that matches several symbols lists them",
       "Returns null when hovering over whitespace or comments"
     ]
@@ -238,6 +239,7 @@
     },
     "usage": [
       "A reference that is not a call is listed as weak, like a type use or an import",
+      "Adds a line on the notes left on the symbol, when the shared database holds some",
       "Answers in one call what a call hierarchy walk answered one level at a time"
     ]
   },
@@ -320,6 +322,32 @@
       }
     },
     "usage": []
+  },
+  {
+    "name": "get_notes",
+    "description": "List the notes left on a symbol, a file or the whole project, each checked against the code as it is now",
+    "inputs": {
+      "file_path": {
+        "description": "File the notes are on, or the file of `symbol` when its name matches several symbols",
+        "required": false,
+        "type": "string"
+      },
+      "language_id": {
+        "description": "Language identifier of the running language server",
+        "required": true,
+        "type": "string"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, leave out for the file or the project",
+        "required": false,
+        "type": "string"
+      }
+    },
+    "usage": [
+      "A note whose symbol is gone is marked orphaned, one whose code changed since it was saved is marked changed",
+      "Leave out `symbol` and `file_path` to list every note of the project, orphaned ones included",
+      "Needs the shared database, see Shared Database in the README"
+    ]
   },
   {
     "name": "get_overview",
@@ -478,7 +506,7 @@
   },
   {
     "name": "get_symbol",
-    "description": "Show a symbol's location, code, docs, what it calls, and how often it is called and referenced",
+    "description": "Show a symbol's location, code, docs, what it calls, how often it is called and referenced, and its notes",
     "inputs": {
       "file_path": {
         "description": "File the symbol is in, when the name matches several symbols",
@@ -830,6 +858,53 @@
     "usage": []
   },
   {
+    "name": "save_note",
+    "description": "Leave a note for the next reader on a symbol, a file or the project: a decision, a reason, a dead end or a gotcha",
+    "inputs": {
+      "body": {
+        "description": "What the next reader should know, in plain words",
+        "required": true,
+        "type": "string"
+      },
+      "file_path": {
+        "description": "File the note is on, or the file of `symbol` when its name matches several symbols",
+        "required": false,
+        "type": "string"
+      },
+      "kind": {
+        "description": "Kind of note",
+        "required": true,
+        "type": "string"
+      },
+      "language_id": {
+        "description": "Language identifier of the running language server",
+        "required": true,
+        "type": "string"
+      },
+      "link": {
+        "description": "Where it was decided, like a Slack post or a pull request",
+        "required": false,
+        "type": "string"
+      },
+      "replaces": {
+        "description": "Number of the note this one replaces, which is withdrawn",
+        "required": false,
+        "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, leave out for a file or project note",
+        "required": false,
+        "type": "string"
+      }
+    },
+    "usage": [
+      "A note on a symbol keeps a hash of its definition, so readers are told when the code changed since",
+      "Lists the notes already on the same place, so they can be checked against the new one",
+      "Needs the shared database, see Shared Database in the README",
+      "Pass `replaces` to correct a note, the old one is withdrawn and the chain is kept"
+    ]
+  },
+  {
     "name": "start_server",
     "description": "Start language server with project selection",
     "inputs": {
@@ -863,5 +938,25 @@
     "description": "Bring the `lsp` database schema up to date, import the lsp.json file of LSP_FILE_PATH, and read the languages and projects again\n\nUsage:\n- Needs a settings file with `database` and `computer`, and the owner of the schema as the database login\n- The import keeps what the database already has, and adds a checkout only when its path exists on this computer",
     "inputs": {},
     "usage": []
+  },
+  {
+    "name": "withdraw_note",
+    "description": "Withdraw a note that no longer holds, it stays in the database but is no longer shown",
+    "inputs": {
+      "id": {
+        "description": "Number of the note, from get_notes",
+        "required": true,
+        "type": "number"
+      },
+      "language_id": {
+        "description": "Language identifier of the running language server, whose project holds the note",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": [
+      "Needs the shared database, see Shared Database in the README",
+      "To correct a note rather than drop it, save a new one with `replaces`"
+    ]
   }
 ]

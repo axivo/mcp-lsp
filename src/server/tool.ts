@@ -269,6 +269,7 @@ export class McpTool {
       },
       _meta: {
         usage: [
+          'Adds a line on the notes left on the symbol, when the shared database holds some',
           'Pass `symbol` by name instead of a position, a name that matches several symbols lists them',
           'Returns null when hovering over whitespace or comments'
         ]
@@ -299,6 +300,7 @@ export class McpTool {
       _meta: {
         usage: [
           'A reference that is not a call is listed as weak, like a type use or an import',
+          'Adds a line on the notes left on the symbol, when the shared database holds some',
           'Answers in one call what a call hierarchy walk answered one level at a time'
         ]
       }
@@ -388,6 +390,35 @@ export class McpTool {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool that lists the notes on a symbol, a file or a project
+   *
+   * @returns {object} MCP tool definition
+   */
+  getNotes() {
+    return {
+      title: 'Notes',
+      description: 'List the notes left on a symbol, a file or the whole project, each checked against the code as it is now',
+      inputSchema: z.object({
+        file_path: z.string().min(1).optional().describe('File the notes are on, or the file of `symbol` when its name matches several symbols'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, leave out for the file or the project')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'A note whose symbol is gone is marked orphaned, one whose code changed since it was saved is marked changed',
+          'Leave out `symbol` and `file_path` to list every note of the project, orphaned ones included',
+          'Needs the shared database, see Shared Database in the README'
+        ]
       }
     };
   }
@@ -593,7 +624,7 @@ export class McpTool {
   getSymbol() {
     return {
       title: 'Symbol Card',
-      description: 'Show a symbol\'s location, code, docs, what it calls, and how often it is called and referenced',
+      description: 'Show a symbol\'s location, code, docs, what it calls, how often it is called and referenced, and its notes',
       inputSchema: z.object({
         file_path: z.string().min(1).optional().describe('File the symbol is in, when the name matches several symbols'),
         language_id: z.string().min(1).describe('Language identifier of the running language server'),
@@ -948,6 +979,41 @@ export class McpTool {
   }
 
   /**
+   * Creates MCP tool that saves a note on a symbol, a file or a project
+   *
+   * @returns {object} MCP tool definition
+   */
+  saveNote() {
+    return {
+      title: 'Save Note',
+      description: 'Leave a note for the next reader on a symbol, a file or the project: a decision, a reason, a dead end or a gotcha',
+      inputSchema: z.object({
+        body: z.string().min(1).max(2000).describe('What the next reader should know, in plain words'),
+        file_path: z.string().min(1).optional().describe('File the note is on, or the file of `symbol` when its name matches several symbols'),
+        kind: z.enum(['decision', 'dead_end', 'gotcha', 'reason']).describe('Kind of note'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server'),
+        link: z.string().min(1).max(500).optional().describe('Where it was decided, like a Slack post or a pull request'),
+        replaces: z.number().int().positive().optional().describe('Number of the note this one replaces, which is withdrawn'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, leave out for a file or project note')
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'A note on a symbol keeps a hash of its definition, so readers are told when the code changed since',
+          'Lists the notes already on the same place, so they can be checked against the new one',
+          'Needs the shared database, see Shared Database in the README',
+          'Pass `replaces` to correct a note, the old one is withdrawn and the chain is kept'
+        ]
+      }
+    };
+  }
+
+  /**
    * Creates MCP tool for language server startup operations
    *
    * Initializes new language server instances with project selection,
@@ -1021,6 +1087,34 @@ export class McpTool {
         destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool that withdraws a note
+   *
+   * @returns {object} MCP tool definition
+   */
+  withdrawNote() {
+    return {
+      title: 'Withdraw Note',
+      description: 'Withdraw a note that no longer holds, it stays in the database but is no longer shown',
+      inputSchema: z.object({
+        id: z.number().int().positive().describe('Number of the note, from get_notes'),
+        language_id: z.string().min(1).describe('Language identifier of the running language server, whose project holds the note')
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Needs the shared database, see Shared Database in the README',
+          'To correct a note rather than drop it, save a new one with `replaces`'
+        ]
       }
     };
   }

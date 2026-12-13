@@ -197,6 +197,10 @@ Every answer ends with a `Checked:` line that says what was asked, at which comm
 
 With the shared database, each language server answer is kept by project and commit, so a second walk on the same commit, from any computer, reads it back. Paths are kept relative to the project, and nothing is cached while the checkout has uncommitted changes.
 
+## Notes On The Code
+
+With the shared database, `save_note` leaves a note for the next reader on a symbol, a file or the project: a `decision`, a `reason`, a `dead_end` or a `gotcha`, with an optional `link` to where it was decided. A note on a symbol keeps a hash of the symbol's definition. `get_symbol`, `get_impact` and `get_hover` (when given a `symbol`) add one line when notes exist, and `get_notes` lists them, each marked when the code changed since it was saved, when the symbol moved to another file, or as orphaned when the symbol or file is gone. A note is never deleted: `withdraw_note` hides it, and `save_note` with `replaces` withdraws the old note and keeps the chain.
+
 ## Multiple Language Servers Usage
 
 Run multiple language servers simultaneously to analyze different projects:
@@ -242,7 +246,7 @@ See the available [skills](.claude/skills) Claude can use for systematic develop
 > [!NOTE]
 > See the [CHANGELOG](CHANGELOG.md) for version history and release details.
 
-There are 34 tools. A tool shows only when the running language server has the capability it needs.
+There are 37 tools. A tool shows only when the running language server has the capability it needs.
 
 ### Server Management Tools
 
@@ -317,7 +321,7 @@ There are 34 tools. A tool shows only when the running language server has the c
 
 14. **`get_symbol`**
 
-    - Show a symbol's location, code, docs, what it calls, and how often it is called and referenced
+    - Show a symbol's location, code, docs, what it calls, how often it is called and referenced, and its notes
     - Inputs: `file_path` (optional), `language_id`, `symbol`
 
 15. **`get_impact`**
@@ -335,97 +339,114 @@ There are 34 tools. A tool shows only when the running language server has the c
     - List the places in test files that reach a symbol through its callers or its references
     - Inputs: `depth` (optional), `file_path` (optional), `language_id`, `symbol`
 
+### Notes
+
+18. **`get_notes`**
+
+    - List the notes left on a symbol, a file or the whole project, each checked against the code as it is now
+    - Inputs: `file_path` (optional), `language_id`, `symbol` (optional)
+
+19. **`save_note`**
+
+    - Leave a note for the next reader on a symbol, a file or the project: a decision, a reason, a dead end or a gotcha
+    - Inputs: `body`, `file_path` (optional), `kind`, `language_id`, `link` (optional), `replaces` (optional), `symbol` (optional)
+
+20. **`withdraw_note`**
+
+    - Withdraw a note that no longer holds, it stays in the database but is no longer shown
+    - Inputs: `id`, `language_id`
+
 ### Code Analysis Tools
 
-18. **`get_hover`**
+21. **`get_hover`**
 
     - Show type information and documentation at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-19. **`get_symbol_definitions`**
+22. **`get_symbol_definitions`**
 
     - Navigate to where symbol is originally defined
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-20. **`get_symbol_references`**
+23. **`get_symbol_references`**
 
     - Find all locations where symbol is used or referenced
     - Inputs: `character` (optional), `file_path`, `include_declaration` (optional), `line` (optional), `symbol` (optional)
 
-21. **`get_implementations`**
+24. **`get_implementations`**
 
     - Find all locations where interface or abstract method is implemented
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-22. **`get_type_definitions`**
+25. **`get_type_definitions`**
 
     - Navigate to where symbol type is defined
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
 ### Navigation Tools
 
-23. **`get_type_hierarchy`**
+26. **`get_type_hierarchy`**
 
     - Show the types a type inherits from and the types that inherit from it, walked several levels
     - Inputs: `character` (optional), `depth` (optional), `direction` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
 ### Code Intelligence Tools
 
-24. **`get_completions`**
+27. **`get_completions`**
 
     - Get completions and auto-suggestions at cursor position
     - Inputs: `character`, `file_path`, `limit` (optional), `line`, `offset` (optional)
 
-25. **`get_signature`**
+28. **`get_signature`**
 
     - Show function parameters and signature help at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-26. **`get_inlay_hints`**
+29. **`get_inlay_hints`**
 
     - Show inline type annotations and parameter hints in code range
     - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-27. **`get_diagnostics`**
+30. **`get_diagnostics`**
 
     - Get errors, warnings, and info messages from document
     - Inputs: `file_path`
 
-28. **`get_symbols`**
+31. **`get_symbols`**
 
     - List all symbols from document
     - Inputs: `file_path`, `limit` (optional), `offset` (optional)
 
-29. **`get_links`**
+32. **`get_links`**
 
     - Extract clickable links and references from document
     - Inputs: `file_path`
 
 ### Editor Tools
 
-30. **`get_editor_feature`**
+33. **`get_editor_feature`**
 
     - Run a language server feature made for code editors, such as folding ranges or resolving an item
     - Inputs: `character` (optional), `feature`, `file_path`, `item` (optional), `line` (optional), `symbol` (optional)
 
 ### Formatting & Editing Tools
 
-31. **`preview_format`**
+34. **`preview_format`**
 
     - Preview the edits that would format the entire document, without changing the file
     - Inputs: `file_path`
 
-32. **`preview_range_format`**
+35. **`preview_range_format`**
 
     - Preview the edits that would format a code range, without changing the file
     - Inputs: `end_character` (optional), `end_line` (optional), `file_path`, `start_character` (optional), `start_line` (optional), `symbol` (optional)
 
-33. **`get_code_actions`**
+36. **`get_code_actions`**
 
     - Get automated code fixes and refactoring suggestions at cursor position
     - Inputs: `character` (optional), `file_path`, `line` (optional), `symbol` (optional)
 
-34. **`preview_rename`**
+37. **`preview_rename`**
 
     - Preview all locations that would be renamed with symbol, without changing any file
     - Inputs: `character` (optional), `file_path`, `line` (optional), `new_name`, `symbol` (optional)

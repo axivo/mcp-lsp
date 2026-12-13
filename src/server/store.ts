@@ -42,6 +42,35 @@ export type ImportRow = {
 };
 
 /**
+ * A note on a symbol, a file or a project
+ *
+ * @property {string} body - What the note says
+ * @property {string | null} bodyHash - Hash of the symbol's definition when the note was saved
+ * @property {string | null} commit - Commit the note was saved on
+ * @property {string | null} file - File relative to the project, null for a project note
+ * @property {number} id - Note number
+ * @property {string} kind - `decision`, `dead_end`, `gotcha` or `reason`
+ * @property {string | null} link - Where it was decided, like a Slack post
+ * @property {number | null} replaces - Note this one replaces
+ * @property {string} savedAt - When it was saved
+ * @property {string} savedBy - Who saved it, the computer and the database user
+ * @property {string | null} symbol - Symbol name, null for a file or project note
+ */
+export type NoteRow = {
+  body: string;
+  bodyHash: string | null;
+  commit: string | null;
+  file: string | null;
+  id: number;
+  kind: string;
+  link: string | null;
+  replaces: number | null;
+  savedAt: string;
+  savedBy: string;
+  symbol: string | null;
+};
+
+/**
  * A language server another process started on this computer
  *
  * @property {string} language - Language identifier
@@ -263,6 +292,39 @@ export class Store {
   }
 
   /**
+   * Reads the notes of a project still in force, on one file or symbol when given
+   *
+   * @param {string} project - Project name
+   * @param {string} [file] - File relative to the project
+   * @param {string} [symbol] - Symbol name in that file
+   * @returns {Promise<NoteRow[]>} Notes, oldest first
+   */
+  async loadNotes(project: string, file?: string, symbol?: string): Promise<NoteRow[]> {
+    const sql = this.getPool();
+    const rows = await sql<{ body: string; body_hash: string | null; commit: string | null; file: string | null; id: string; kind: string; link: string | null; replaces: string | null; saved_at: Date; saved_by: string; symbol: string | null }[]>`
+      select note.id, note.file, note.symbol, note.kind, note.body, note.body_hash, note.commit, note.link, note.replaces, note.saved_by, note.saved_at
+      from note join project on project.id = note.project
+      where project.name = ${project} and note.withdrawn_at is null
+      ${file === undefined ? sql`` : sql`and note.file = ${file}`}
+      ${symbol === undefined ? sql`` : sql`and note.symbol = ${symbol}`}
+      order by note.id
+    `;
+    return rows.map((row) => ({
+      body: row.body,
+      bodyHash: row.body_hash,
+      commit: row.commit,
+      file: row.file,
+      id: Number(row.id),
+      kind: row.kind,
+      link: row.link,
+      replaces: row.replaces === null ? null : Number(row.replaces),
+      savedAt: row.saved_at.toISOString(),
+      savedBy: row.saved_by,
+      symbol: row.symbol
+    }));
+  }
+
+  /**
    * Reads the languages and projects, with this computer's checkouts as their paths
    *
    * A project with no checkout on this computer has no path, so it cannot
@@ -340,6 +402,39 @@ export class Store {
   }
 
   /**
+   * Saves a note, withdrawing the note it replaces in the same transaction
+   *
+   * @param {string} project - Project name
+   * @param {Omit<NoteRow, 'id' | 'savedAt' | 'savedBy'>} note - The note
+   * @returns {Promise<number | string>} Number of the new note, or why it was not saved
+   */
+  async saveNote(project: string, note: Omit<NoteRow, 'id' | 'savedAt' | 'savedBy'>): Promise<number | string> {
+    const computer = this.settings.getComputer().name;
+    return await this.getPool().begin(async (sql) => {
+      const [owner] = await sql<{ id: string }[]>`select id from project where name = ${project}`;
+      if (!owner) {
+        return `Project '${project}' is not in the database, run \`update\` first.`;
+      }
+      if (note.replaces !== null) {
+        const replaced = await sql`
+          update note set withdrawn_at = now(), withdrawn_by = ${computer} || ' as ' || current_user
+          where id = ${note.replaces} and project = ${owner.id} and withdrawn_at is null
+          returning id
+        `;
+        if (!replaced.length) {
+          return `Note ${note.replaces} is not a note in force in project '${project}', nothing was saved.`;
+        }
+      }
+      const [row] = await sql<{ id: string }[]>`
+        insert into note (project, file, symbol, kind, body, body_hash, commit, link, replaces, saved_by)
+        values (${owner.id}, ${note.file}, ${note.symbol}, ${note.kind}, ${note.body}, ${note.bodyHash}, ${note.commit}, ${note.link}, ${note.replaces}, ${computer} || ' as ' || current_user)
+        returning id
+      `;
+      return Number(row?.id);
+    }) as number | string;
+  }
+
+  /**
    * Remembers the project this computer started for a language
    *
    * @param {string} language - Language identifier
@@ -412,6 +507,22 @@ export class Store {
     } finally {
       await sql.end({ timeout: 5 });
     }
+  }
+
+  /**
+   * Withdraws a note, which stays in the database but is no longer shown
+   *
+   * @param {string} project - Project name
+   * @param {number} id - Note number
+   * @returns {Promise<boolean>} True when a note in force was withdrawn
+   */
+  async withdrawNote(project: string, id: number): Promise<boolean> {
+    const rows = await this.getPool()`
+      update note set withdrawn_at = now(), withdrawn_by = ${this.settings.getComputer().name} || ' as ' || current_user
+      where id = ${id} and withdrawn_at is null and project = (select id from project where name = ${project})
+      returning id
+    `;
+    return rows.length > 0;
   }
 
   /**

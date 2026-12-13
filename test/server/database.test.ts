@@ -12,6 +12,7 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import postgres from 'postgres';
 import { Client } from '../../dist/server/client.js';
@@ -23,7 +24,7 @@ import { Store } from '../../dist/server/store.js';
 import { call, connect, getConfigFile, getRepository } from '../fixture/setup.ts';
 
 const migration = readFileSync(new URL('../../migrations/0001_initial_schema.sql', import.meta.url), 'utf8');
-const migrations = ['0001_initial_schema', '0002_answer_cache'].map((name) => readFileSync(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8'));
+const migrations = ['0001_initial_schema', '0002_answer_cache', '0003_note'].map((name) => readFileSync(new URL(`../../migrations/${name}.sql`, import.meta.url), 'utf8'));
 const port = Number(process.env.LSP_TEST_DATABASE_PORT ?? 0);
 const password = process.env.LSP_TEST_DATABASE_PASSWORD ?? 'postgres';
 const schema = `lsp_test_${process.pid}`;
@@ -77,8 +78,8 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
 
   it('builds the schema and imports a file', async () => {
     const result = await store.update(twoProjects);
-    assert.deepEqual(result.applied, [{ name: 'initial_schema', version: 1 }, { name: 'answer_cache', version: 2 }]);
-    assert.equal(result.currentVersion, 2);
+    assert.deepEqual(result.applied, [{ name: 'initial_schema', version: 1 }, { name: 'answer_cache', version: 2 }, { name: 'note', version: 3 }]);
+    assert.equal(result.currentVersion, 3);
     assert.deepEqual(result.imported, [
       { kind: 'language', name: 'typescript', state: 'imported' },
       { kind: 'project', name: 'fixture', state: 'imported' },
@@ -145,7 +146,7 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
     try {
       const answer = await call(peer, 'update', {});
       const text = answer.content[0]?.text ?? '';
-      assert.match(text, /^Schema is at version 2 of 2\.\nNothing to apply\./);
+      assert.match(text, /^Schema is at version 3 of 3\.\nNothing to apply\./);
       assert.match(text, /Read 1 languages from the database: typescript\./);
       assert.match(text, /No checkout on this computer for: elsewhere\./);
       assert.deepEqual(config.getServers(), Object.keys(loaded.servers));
@@ -207,6 +208,62 @@ describe('database', { skip: port ? false : 'set LSP_TEST_DATABASE_PORT to run a
     assert.match(second, new RegExp(`, ${total} of ${total} answers from the cache$`));
     const rows = await admin.unsafe(`select count(*)::int as count from "${schema}".answer_cache where request like '%$ROOT/%'`);
     assert.ok((rows[0]?.count ?? 0) > 0, 'requests are kept with paths relative to the project');
+  });
+
+  it('keeps notes on symbols and tells when the code changed or the symbol is gone', async () => {
+    const repository = getRepository();
+    const noted = JSON.parse(readFileSync(file, 'utf8'));
+    noted.servers.typescript.projects = [{ name: 'noted', path: repository }];
+    const notedFile = file.replace(/lsp\.json$/, 'noted.json');
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(notedFile, JSON.stringify(noted));
+    await store.update(notedFile);
+    const session = async (calls: [string, Record<string, unknown>][]) => {
+      const loaded = await store.loadServers();
+      const config = Config.fromData(loaded.servers);
+      const logger = new Logger(config);
+      const client = new Client(config, logger, '', store);
+      const peer = await connect(new Mcp(client, config, logger, 250, '', { missing: loaded.missing, store }).createServer());
+      try {
+        await call(peer, 'start_server', { language_id: 'typescript', project: 'noted' });
+        const answers: string[] = [];
+        for (const [tool, args] of calls) {
+          answers.push((await call(peer, tool, { language_id: 'typescript', ...args })).content[0]?.text ?? '');
+        }
+        return answers;
+      } finally {
+        await client.shutdown();
+        await peer.close();
+      }
+    };
+    const [saved, again, card, listed, other] = await session([
+      ['save_note', { body: 'Keep the greeting short, the banner cuts it.', kind: 'gotcha', symbol: 'greet' }],
+      ['save_note', { body: 'Keep the greeting short, the banner cuts it.', kind: 'gotcha', symbol: 'greet' }],
+      ['get_symbol', { symbol: 'greet' }],
+      ['get_notes', { symbol: 'greet' }],
+      ['save_note', { body: 'Greeter wraps greet for the class users.', kind: 'reason', symbol: 'Greeter' }]
+    ]);
+    assert.match(saved ?? '', /^Saved note #(\d+), gotcha, on greet \(greet\.ts:1\)\.$/);
+    assert.match(again ?? '', /already says this, nothing was saved\.$/);
+    assert.match(card ?? '', /^Notes: 1 \(gotcha\), get_notes lists them\.$/m);
+    assert.match(listed ?? '', /^1 note on greet \(greet\.ts\):\n#\d+ gotcha on greet \(greet\.ts\), saved \d{4}-\d{2}-\d{2} on [0-9a-f]{7,} by test-box as postgres: Keep the greeting short/);
+    assert.match(other ?? '', /^Saved note #\d+, reason, on Greeter/);
+    const first = Number(/#(\d+)/.exec(saved ?? '')?.[1]);
+    const source = join(repository, 'greet.ts');
+    writeFileSync(source, readFileSync(source, 'utf8').replace('Hello, ${name}', 'Hi, ${name}').replace('class Greeter', 'class Welcomer'));
+    const [project, replaced, withdrawn, after] = await session([
+      ['get_notes', {}],
+      ['save_note', { body: 'The greeting is now Hi, still keep it short.', kind: 'gotcha', replaces: first, symbol: 'greet' }],
+      ['withdraw_note', { id: first }],
+      ['get_notes', { file_path: source }]
+    ]);
+    assert.match(project ?? '', /^2 notes on project 'noted', 1 changed, 1 orphaned:$/m);
+    assert.match(project ?? '', /\[saved on [0-9a-f]{7,}, the code has changed since\]/);
+    assert.match(project ?? '', /\[orphaned: Greeter is gone from greet\.ts\]/);
+    assert.match(replaced ?? '', new RegExp(`, replacing #${first}\\.$`));
+    assert.equal(withdrawn, `Note #${first} is not a note in force in project 'noted'.`);
+    assert.match(after ?? '', /^2 notes on greet\.ts, 1 orphaned:$/m);
+    assert.doesNotMatch(after ?? '', new RegExp(`#${first} `));
   });
 
   it('says plainly when the database is not reachable', async () => {

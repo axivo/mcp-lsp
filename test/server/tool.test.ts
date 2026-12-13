@@ -50,8 +50,8 @@ function getTools(): Map<string, Config> {
 
 const tools = getTools();
 
-test('there are 34 tools, the names in the tool list', () => {
-  assert.equal(tools.size, 34);
+test('there are 37 tools, the names in the tool list', () => {
+  assert.equal(tools.size, 37);
   assert.deepEqual([...tools.keys()].sort(), baseline.map((row) => row.name));
 });
 

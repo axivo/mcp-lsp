@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Code graph tools `find_symbol`, `get_symbol`, `get_impact`, `get_trace`, `get_tests`, `get_overview`, `get_hotspots` and `get_changes`, each ending with a `Checked:` line and naming weak links
 - Answer cache in the shared database, migration `0002_answer_cache`, keeping each language server answer by project and commit on a clean checkout
 - `Container.name` lookup for language servers that answer workspace symbols without a container name
+- Notes on symbols, files and projects with `save_note`, `get_notes` and `withdraw_note`, migration `0003_note`, each note marked when its code changed, moved or is gone, and a notes line in `get_symbol`, `get_impact` and `get_hover`
 - Project `preferences` with `tabSize` and `insertSpaces`, used by `preview_format` and `preview_range_format` in place of a fixed two spaces
 
 ### Changed
@@ -29,7 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - SDK warnings written to stderr through the server logger
 - TypeScript 7 and Node.js module resolution
 - Locations answered as readable lines: path relative to the project, line counted from 1 and the code, ending with a `Checked:` line
-- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`, then 31 with `update`, 39 with the code graph tools and 34 once the hierarchy round trips were folded
+- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`, then 31 with `update`, 39 with the code graph tools, 34 once the hierarchy round trips were folded, and 37 with the notes tools
 - `get_format` renamed to `preview_format`, since it answers edits and changes no file
 - `get_range_format` renamed to `preview_range_format`, for the same reason
 - `get_symbol_renames` renamed to `preview_rename`, since it previews a rename

@@ -707,9 +707,10 @@ export class Graph {
    * @param {number} depth - Levels of callers to walk
    * @param {AbortSignal} [signal] - Signal of the tool call
    * @param {Progress} [progress] - Reports each step
+   * @param {(target: Target) => Promise<string | undefined>} [notes] - Writes the notes line of the symbol
    * @returns {Promise<string>} Answer lines
    */
-  async impact(languageId: string, name: string, filePath: string | undefined, depth: number, signal?: AbortSignal, progress?: Progress): Promise<string> {
+  async impact(languageId: string, name: string, filePath: string | undefined, depth: number, signal?: AbortSignal, progress?: Progress, notes?: (target: Target) => Promise<string | undefined>): Promise<string> {
     const walk = await this.begin(languageId, signal, progress);
     if (typeof walk === 'string') {
       return walk;
@@ -739,6 +740,10 @@ export class Graph {
       lines.push(`Also referenced, not as a call (weak: a reference, not a call), ${result.weak.length}:`, ...result.weak.map((reference) => this.place(walk, reference.uri, reference.range.start.line)));
     }
     const files = new Set([...result.callers.map((caller) => caller.item.uri), ...result.references.map((reference) => reference.uri)]);
+    const noteLine = await notes?.(target);
+    if (noteLine) {
+      lines.push(noteLine);
+    }
     lines.push(`Checked: incoming calls ${levels} ${levels === 1 ? 'level' : 'levels'} deep and references of ${target.name} in project '${walk.project.name}', ${result.callers.length} calls and ${result.references.length} references in ${files.size} files, ${this.checked(walk)}`);
     return lines.join('\n');
   }
