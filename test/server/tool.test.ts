@@ -99,10 +99,10 @@ test('the usage lines of each tool are sorted, and none passes 120 characters', 
   }
 });
 
-test('the annotations say the truth: reads only read, stop_server is destructive', () => {
+test('the annotations say the truth: reads and previews only read, stop_server is destructive', () => {
   for (const [name, config] of tools) {
     assert.equal(config.annotations.openWorldHint, false, name);
-    if (name.startsWith('get_')) {
+    if (name.startsWith('get_') || name.startsWith('preview_')) {
       assert.equal(config.annotations.readOnlyHint, true, name);
       assert.equal(config.annotations.destructiveHint, undefined, name);
     } else {
@@ -145,4 +145,14 @@ test('a position is a whole number from zero', () => {
   assert.ok(hover);
   assert.equal(hover.safeParse({ character: -1, file_path: '/a.ts', line: 0 }).success, false);
   assert.equal(hover.safeParse({ character: 1.5, file_path: '/a.ts', line: 0 }).success, false);
+});
+
+test('a name says what happens: previews are named so, and the old names are gone', () => {
+  for (const name of ['get_format', 'get_inlay_hint', 'get_range_format', 'get_symbol_renames']) {
+    assert.equal(tools.has(name), false, name);
+  }
+  for (const name of ['preview_format', 'preview_range_format', 'preview_rename']) {
+    assert.equal(tools.get(name)?.annotations.readOnlyHint, true, name);
+    assert.match(tools.get(name)?.description ?? '', /without changing/);
+  }
 });

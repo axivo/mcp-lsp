@@ -194,29 +194,6 @@ export class McpTool {
   }
 
   /**
-   * Creates MCP tool for document formatting
-   *
-   * Applies consistent code formatting using language server style rules
-   * including indentation, spacing, and language-specific conventions.
-   *
-   * @returns {object} MCP tool definition for document formatting
-   */
-  getFormat() {
-    return {
-      title: 'Format',
-      description: 'Format entire document using language server rules',
-      inputSchema: z.object({
-        file_path: z.string().min(1).describe('Path to the project file')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      }
-    };
-  }
-
-  /**
    * Creates MCP tool for hover information and documentation
    *
    * Provides type information, documentation, and contextual details
@@ -435,39 +412,6 @@ export class McpTool {
       _meta: {
         usage: [
           'Returns all project symbols when an empty query is used'
-        ]
-      }
-    };
-  }
-
-  /**
-   * Creates MCP tool for range-specific code formatting
-   *
-   * Applies formatting to selected text ranges while preserving
-   * surrounding code structure and maintaining style consistency.
-   *
-   * @returns {object} MCP tool definition for range formatting
-   */
-  getRangeFormat() {
-    return {
-      title: 'Range Format',
-      description: 'Format specific code range using language server rules',
-      inputSchema: z.object({
-        end_character: z.number().int().nonnegative().optional().describe('End character position (zero-based), instead of `symbol`'),
-        end_line: z.number().int().nonnegative().optional().describe('End line number (zero-based), instead of `symbol`'),
-        file_path: z.string().min(1).describe('Path to the project file'),
-        start_character: z.number().int().nonnegative().optional().describe('Start character position (zero-based), instead of `symbol`'),
-        start_line: z.number().int().nonnegative().optional().describe('Start line number (zero-based), instead of `symbol`'),
-        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, its whole declaration is the range')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      },
-      _meta: {
-        usage: [
-          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
         ]
       }
     };
@@ -694,38 +638,6 @@ export class McpTool {
   }
 
   /**
-   * Creates MCP tool for symbol rename preview
-   *
-   * Generates preview of all code locations that would be affected
-   * by symbol rename operations for review before execution.
-   *
-   * @returns {object} MCP tool definition for rename preview
-   */
-  getSymbolRenames() {
-    return {
-      title: 'Symbol Renames',
-      description: 'Preview all locations that would be renamed with symbol',
-      inputSchema: z.object({
-        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
-        file_path: z.string().min(1).describe('Path to the project file'),
-        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
-        new_name: z.string().min(1).describe('New name for the symbol'),
-        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
-      }),
-      annotations: {
-        readOnlyHint: true,
-        idempotentHint: true,
-        openWorldHint: false
-      },
-      _meta: {
-        usage: [
-          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
-        ]
-      }
-    };
-  }
-
-  /**
    * Creates MCP tool for document symbol listing with pagination
    *
    * Extracts document outline including functions, classes, variables,
@@ -797,6 +709,94 @@ export class McpTool {
         character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
         file_path: z.string().min(1).describe('Path to the project file'),
         line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool for document formatting
+   *
+   * Applies consistent code formatting using language server style rules
+   * including indentation, spacing, and language-specific conventions.
+   *
+   * @returns {object} MCP tool definition for document formatting
+   */
+  previewFormat() {
+    return {
+      title: 'Format Preview',
+      description: 'Preview the edits that would format the entire document, without changing the file',
+      inputSchema: z.object({
+        file_path: z.string().min(1).describe('Path to the project file')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool for range-specific code formatting
+   *
+   * Applies formatting to selected text ranges while preserving
+   * surrounding code structure and maintaining style consistency.
+   *
+   * @returns {object} MCP tool definition for range formatting
+   */
+  previewRangeFormat() {
+    return {
+      title: 'Range Format Preview',
+      description: 'Preview the edits that would format a code range, without changing the file',
+      inputSchema: z.object({
+        end_character: z.number().int().nonnegative().optional().describe('End character position (zero-based), instead of `symbol`'),
+        end_line: z.number().int().nonnegative().optional().describe('End line number (zero-based), instead of `symbol`'),
+        file_path: z.string().min(1).describe('Path to the project file'),
+        start_character: z.number().int().nonnegative().optional().describe('Start character position (zero-based), instead of `symbol`'),
+        start_line: z.number().int().nonnegative().optional().describe('Start line number (zero-based), instead of `symbol`'),
+        symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, its whole declaration is the range')
+      }),
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false
+      },
+      _meta: {
+        usage: [
+          'Pass `symbol` by name instead of a position, a name that matches several symbols lists them'
+        ]
+      }
+    };
+  }
+
+  /**
+   * Creates MCP tool for symbol rename preview
+   *
+   * Generates preview of all code locations that would be affected
+   * by symbol rename operations for review before execution.
+   *
+   * @returns {object} MCP tool definition for rename preview
+   */
+  previewRename() {
+    return {
+      title: 'Rename Preview',
+      description: 'Preview all locations that would be renamed with symbol, without changing any file',
+      inputSchema: z.object({
+        character: z.number().int().nonnegative().optional().describe('Character position (zero-based), with `line`, instead of `symbol`'),
+        file_path: z.string().min(1).describe('Path to the project file'),
+        line: z.number().int().nonnegative().optional().describe('Line number (zero-based), with `character`, instead of `symbol`'),
+        new_name: z.string().min(1).describe('New name for the symbol'),
         symbol: z.string().min(1).optional().describe('Symbol name, or `Container.name` for a member, instead of a position')
       }),
       annotations: {

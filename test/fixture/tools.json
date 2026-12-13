@@ -146,18 +146,6 @@
     ]
   },
   {
-    "name": "get_format",
-    "description": "Format entire document using language server rules",
-    "inputs": {
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      }
-    },
-    "usage": []
-  },
-  {
     "name": "get_hover",
     "description": "Show type information and documentation at cursor position",
     "inputs": {
@@ -358,45 +346,6 @@
     ]
   },
   {
-    "name": "get_range_format",
-    "description": "Format specific code range using language server rules",
-    "inputs": {
-      "end_character": {
-        "description": "End character position (zero-based), instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "end_line": {
-        "description": "End line number (zero-based), instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      },
-      "start_character": {
-        "description": "Start character position (zero-based), instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "start_line": {
-        "description": "Start line number (zero-based), instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "symbol": {
-        "description": "Symbol name, or `Container.name` for a member, its whole declaration is the range",
-        "required": false,
-        "type": "string"
-      }
-    },
-    "usage": [
-      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
-    ]
-  },
-  {
     "name": "get_server_capabilities",
     "description": "Get language server capabilities and tool mappings",
     "inputs": {
@@ -557,40 +506,6 @@
     ]
   },
   {
-    "name": "get_symbol_renames",
-    "description": "Preview all locations that would be renamed with symbol",
-    "inputs": {
-      "character": {
-        "description": "Character position (zero-based), with `line`, instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "file_path": {
-        "description": "Path to the project file",
-        "required": true,
-        "type": "string"
-      },
-      "line": {
-        "description": "Line number (zero-based), with `character`, instead of `symbol`",
-        "required": false,
-        "type": "number"
-      },
-      "new_name": {
-        "description": "New name for the symbol",
-        "required": true,
-        "type": "string"
-      },
-      "symbol": {
-        "description": "Symbol name, or `Container.name` for a member, instead of a position",
-        "required": false,
-        "type": "string"
-      }
-    },
-    "usage": [
-      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
-    ]
-  },
-  {
     "name": "get_symbols",
     "description": "List all symbols from document",
     "inputs": {
@@ -659,6 +574,91 @@
         "description": "Line number (zero-based), with `character`, instead of `symbol`",
         "required": false,
         "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, instead of a position",
+        "required": false,
+        "type": "string"
+      }
+    },
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
+  },
+  {
+    "name": "preview_format",
+    "description": "Preview the edits that would format the entire document, without changing the file",
+    "inputs": {
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      }
+    },
+    "usage": []
+  },
+  {
+    "name": "preview_range_format",
+    "description": "Preview the edits that would format a code range, without changing the file",
+    "inputs": {
+      "end_character": {
+        "description": "End character position (zero-based), instead of `symbol`",
+        "required": false,
+        "type": "number"
+      },
+      "end_line": {
+        "description": "End line number (zero-based), instead of `symbol`",
+        "required": false,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "start_character": {
+        "description": "Start character position (zero-based), instead of `symbol`",
+        "required": false,
+        "type": "number"
+      },
+      "start_line": {
+        "description": "Start line number (zero-based), instead of `symbol`",
+        "required": false,
+        "type": "number"
+      },
+      "symbol": {
+        "description": "Symbol name, or `Container.name` for a member, its whole declaration is the range",
+        "required": false,
+        "type": "string"
+      }
+    },
+    "usage": [
+      "Pass `symbol` by name instead of a position, a name that matches several symbols lists them"
+    ]
+  },
+  {
+    "name": "preview_rename",
+    "description": "Preview all locations that would be renamed with symbol, without changing any file",
+    "inputs": {
+      "character": {
+        "description": "Character position (zero-based), with `line`, instead of `symbol`",
+        "required": false,
+        "type": "number"
+      },
+      "file_path": {
+        "description": "Path to the project file",
+        "required": true,
+        "type": "string"
+      },
+      "line": {
+        "description": "Line number (zero-based), with `character`, instead of `symbol`",
+        "required": false,
+        "type": "number"
+      },
+      "new_name": {
+        "description": "New name for the symbol",
+        "required": true,
+        "type": "string"
       },
       "symbol": {
         "description": "Symbol name, or `Container.name` for a member, instead of a position",

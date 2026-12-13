@@ -158,7 +158,6 @@ export class Mcp {
     get_completions: { capability: 'completionProvider', method: 'getCompletions' },
     get_diagnostics: { capability: 'diagnosticProvider', method: 'getDiagnostics' },
     get_editor_feature: { capability: 'textDocumentSync', method: 'getEditorFeature' },
-    get_format: { capability: 'documentFormattingProvider', method: 'getFormat' },
     get_hover: { capability: 'hoverProvider', method: 'getHover' },
     get_implementations: { capability: 'implementationProvider', method: 'getImplementations' },
     get_incoming_calls: { capability: 'callHierarchyProvider', method: 'getIncomingCalls' },
@@ -167,7 +166,6 @@ export class Mcp {
     get_outgoing_calls: { capability: 'callHierarchyProvider', method: 'getOutgoingCalls' },
     get_project_files: { capability: 'serverOperations', method: 'getProjectFiles' },
     get_project_symbols: { capability: 'workspaceSymbolProvider', method: 'getProjectSymbols' },
-    get_range_format: { capability: 'documentRangeFormattingProvider', method: 'getRangeFormat' },
     get_server_capabilities: { capability: 'serverOperations', method: 'getServerCapabilities' },
     get_server_projects: { capability: 'serverOperations', method: 'getServerProjects' },
     get_server_status: { capability: 'serverOperations', method: 'getServerStatus' },
@@ -176,10 +174,12 @@ export class Mcp {
     get_supertypes: { capability: 'typeHierarchyProvider', method: 'getSupertypes' },
     get_symbol_definitions: { capability: 'definitionProvider', method: 'getSymbolDefinitions' },
     get_symbol_references: { capability: 'referencesProvider', method: 'getSymbolReferences' },
-    get_symbol_renames: { capability: 'renameProvider', method: 'getSymbolRenames' },
     get_symbols: { capability: 'documentSymbolProvider', method: 'getSymbols' },
     get_type_definitions: { capability: 'typeDefinitionProvider', method: 'getTypeDefinitions' },
     get_type_hierarchy: { capability: 'typeHierarchyProvider', method: 'getTypeHierarchy' },
+    preview_format: { capability: 'documentFormattingProvider', method: 'previewFormat' },
+    preview_range_format: { capability: 'documentRangeFormattingProvider', method: 'previewRangeFormat' },
+    preview_rename: { capability: 'renameProvider', method: 'previewRename' },
     restart_server: { capability: 'serverOperations', method: 'restartServer' },
     start_server: { capability: 'serverOperations', method: 'startServer' },
     stop_server: { capability: 'serverOperations', method: 'stopServer' }
@@ -521,25 +521,6 @@ export class Mcp {
   }
 
   /**
-   * Formats entire document according to language server style rules
-   *
-   * Applies consistent formatting using configured style guidelines including
-   * indentation, spacing, and language-specific formatting conventions.
-   *
-   * @private
-   * @param {object} args - File path for document formatting
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<TextEdit[] | string>} Array of text edits for formatting or error message
-   */
-  private async handleGetFormat(args: Input<'getFormat'>, ctx: ServerContext): Promise<unknown> {
-    const params = {
-      options: { tabSize: 2, insertSpaces: true },
-      textDocument: { uri: Uri.fromPath(args.file_path) }
-    };
-    return await this.client.sendServerRequest(args.file_path, DocumentFormattingRequest.method, params, ctx.mcpReq.signal);
-  }
-
-  /**
    * Highlights all occurrences of symbol at cursor position
    *
    * Finds and highlights all references to the symbol under cursor
@@ -799,30 +780,6 @@ export class Mcp {
       query: args.query,
       time: `${elapsed}ms`
     });
-  }
-
-  /**
-   * Formats specific code range according to language server style rules
-   *
-   * Applies formatting to a selected text range while preserving
-   * surrounding code structure and maintaining consistent style.
-   *
-   * @private
-   * @param {object} args - Range and file context for targeted formatting
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<TextEdit[] | string>} Array of text edits for range formatting or error message
-   */
-  private async handleGetRangeFormat(args: Input<'getRangeFormat'>, ctx: ServerContext): Promise<unknown> {
-    const target = await this.getTarget(args, ctx.mcpReq.signal);
-    if (typeof target === 'string') {
-      return target;
-    }
-    const params = {
-      options: { tabSize: 2, insertSpaces: true },
-      range: target.range,
-      textDocument: { uri: Uri.fromPath(target.file) }
-    };
-    return await this.client.sendServerRequest(target.file, DocumentRangeFormattingRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -1112,30 +1069,6 @@ export class Mcp {
   }
 
   /**
-   * Previews all locations that would be renamed with symbol
-   *
-   * Generates a preview of all code locations that would be affected
-   * by a symbol rename operation for review before execution.
-   *
-   * @private
-   * @param {object} args - Position, file context, and new symbol name
-   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<WorkspaceEdit | string>} Workspace edit with rename changes or error message
-   */
-  private async handleGetSymbolRenames(args: Input<'getSymbolRenames'>, ctx: ServerContext): Promise<unknown> {
-    const target = await this.getTarget(args, ctx.mcpReq.signal);
-    if (typeof target === 'string') {
-      return target;
-    }
-    const params: RenameParams = {
-      newName: args.new_name,
-      position: target.position,
-      textDocument: { uri: Uri.fromPath(target.file) }
-    };
-    return await this.client.sendServerRequest(target.file, RenameRequest.method, params, ctx.mcpReq.signal);
-  }
-
-  /**
    * Lists all symbols in document with pagination
    *
    * Extracts document outline including functions, classes, variables,
@@ -1208,6 +1141,73 @@ export class Mcp {
       textDocument: { uri: Uri.fromPath(target.file) }
     };
     return await this.client.sendServerRequest(target.file, TypeHierarchyPrepareRequest.method, params, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Formats entire document according to language server style rules
+   *
+   * Applies consistent formatting using configured style guidelines including
+   * indentation, spacing, and language-specific formatting conventions.
+   *
+   * @private
+   * @param {object} args - File path for document formatting
+   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
+   * @returns {Promise<TextEdit[] | string>} Array of text edits for formatting or error message
+   */
+  private async handlePreviewFormat(args: Input<'previewFormat'>, ctx: ServerContext): Promise<unknown> {
+    const params = {
+      options: { tabSize: 2, insertSpaces: true },
+      textDocument: { uri: Uri.fromPath(args.file_path) }
+    };
+    return await this.client.sendServerRequest(args.file_path, DocumentFormattingRequest.method, params, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Formats specific code range according to language server style rules
+   *
+   * Applies formatting to a selected text range while preserving
+   * surrounding code structure and maintaining consistent style.
+   *
+   * @private
+   * @param {object} args - Range and file context for targeted formatting
+   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
+   * @returns {Promise<TextEdit[] | string>} Array of text edits for range formatting or error message
+   */
+  private async handlePreviewRangeFormat(args: Input<'previewRangeFormat'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
+    const params = {
+      options: { tabSize: 2, insertSpaces: true },
+      range: target.range,
+      textDocument: { uri: Uri.fromPath(target.file) }
+    };
+    return await this.client.sendServerRequest(target.file, DocumentRangeFormattingRequest.method, params, ctx.mcpReq.signal);
+  }
+
+  /**
+   * Previews all locations that would be renamed with symbol
+   *
+   * Generates a preview of all code locations that would be affected
+   * by a symbol rename operation for review before execution.
+   *
+   * @private
+   * @param {object} args - Position, file context, and new symbol name
+   * @param {ServerContext} ctx - Request context, its signal cancels the language server request
+   * @returns {Promise<WorkspaceEdit | string>} Workspace edit with rename changes or error message
+   */
+  private async handlePreviewRename(args: Input<'previewRename'>, ctx: ServerContext): Promise<unknown> {
+    const target = await this.getTarget(args, ctx.mcpReq.signal);
+    if (typeof target === 'string') {
+      return target;
+    }
+    const params: RenameParams = {
+      newName: args.new_name,
+      position: target.position,
+      textDocument: { uri: Uri.fromPath(target.file) }
+    };
+    return await this.client.sendServerRequest(target.file, RenameRequest.method, params, ctx.mcpReq.signal);
   }
 
   /**
@@ -1293,7 +1293,6 @@ export class Mcp {
     server.registerTool('get_completions', this.tool.getCompletions(), this.guard('get_completions', this.handleGetCompletions.bind(this)));
     server.registerTool('get_diagnostics', this.tool.getDiagnostics(), this.guard('get_diagnostics', this.handleGetDiagnostics.bind(this)));
     server.registerTool('get_editor_feature', this.tool.getEditorFeature(), this.guard('get_editor_feature', this.handleGetEditorFeature.bind(this)));
-    server.registerTool('get_format', this.tool.getFormat(), this.guard('get_format', this.handleGetFormat.bind(this)));
     server.registerTool('get_hover', this.tool.getHover(), this.guard('get_hover', this.handleGetHover.bind(this)));
     server.registerTool('get_implementations', this.tool.getImplementations(), this.guard('get_implementations', this.handleGetImplementations.bind(this)));
     server.registerTool('get_incoming_calls', this.tool.getIncomingCalls(), this.guard('get_incoming_calls', this.handleGetIncomingCalls.bind(this)));
@@ -1302,7 +1301,6 @@ export class Mcp {
     server.registerTool('get_outgoing_calls', this.tool.getOutgoingCalls(), this.guard('get_outgoing_calls', this.handleGetOutgoingCalls.bind(this)));
     server.registerTool('get_project_files', this.tool.getProjectFiles(), this.guard('get_project_files', this.handleGetProjectFiles.bind(this)));
     server.registerTool('get_project_symbols', this.tool.getProjectSymbols(), this.guard('get_project_symbols', this.handleGetProjectSymbols.bind(this)));
-    server.registerTool('get_range_format', this.tool.getRangeFormat(), this.guard('get_range_format', this.handleGetRangeFormat.bind(this)));
     server.registerTool('get_server_capabilities', this.tool.getServerCapabilities(), this.guard('get_server_capabilities', this.handleGetServerCapabilities.bind(this)));
     server.registerTool('get_server_projects', this.tool.getServerProjects(), this.guard('get_server_projects', this.handleGetServerProjects.bind(this)));
     server.registerTool('get_server_status', this.tool.getServerStatus(), this.guard('get_server_status', this.handleGetServerStatus.bind(this)));
@@ -1311,10 +1309,12 @@ export class Mcp {
     server.registerTool('get_supertypes', this.tool.getSupertypes(), this.guard('get_supertypes', this.handleGetSupertypes.bind(this)));
     server.registerTool('get_symbol_definitions', this.tool.getSymbolDefinitions(), this.guard('get_symbol_definitions', this.handleGetSymbolDefinitions.bind(this)));
     server.registerTool('get_symbol_references', this.tool.getSymbolReferences(), this.guard('get_symbol_references', this.handleGetSymbolReferences.bind(this)));
-    server.registerTool('get_symbol_renames', this.tool.getSymbolRenames(), this.guard('get_symbol_renames', this.handleGetSymbolRenames.bind(this)));
     server.registerTool('get_symbols', this.tool.getSymbols(), this.guard('get_symbols', this.handleGetSymbols.bind(this)));
     server.registerTool('get_type_definitions', this.tool.getTypeDefinitions(), this.guard('get_type_definitions', this.handleGetTypeDefinitions.bind(this)));
     server.registerTool('get_type_hierarchy', this.tool.getTypeHierarchy(), this.guard('get_type_hierarchy', this.handleGetTypeHierarchy.bind(this)));
+    server.registerTool('preview_format', this.tool.previewFormat(), this.guard('preview_format', this.handlePreviewFormat.bind(this)));
+    server.registerTool('preview_range_format', this.tool.previewRangeFormat(), this.guard('preview_range_format', this.handlePreviewRangeFormat.bind(this)));
+    server.registerTool('preview_rename', this.tool.previewRename(), this.guard('preview_rename', this.handlePreviewRename.bind(this)));
     server.registerTool('restart_server', this.tool.restartServer(), this.guard('restart_server', this.handleRestartServer.bind(this)));
     server.registerTool('start_server', this.tool.startServer(), this.guard('start_server', this.handleStartServer.bind(this)));
     server.registerTool('stop_server', this.tool.stopServer(), this.guard('stop_server', this.handleStopServer.bind(this)));

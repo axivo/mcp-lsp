@@ -57,7 +57,7 @@ test('a name that matches nothing says so, and asks for a position', async () =>
 });
 
 test('a range tool takes the whole declaration of a symbol as its range', async () => {
-  const result = await call(peer, 'get_range_format', { file_path: index, symbol: 'welcome' });
+  const result = await call(peer, 'preview_range_format', { file_path: index, symbol: 'welcome' });
   assert.notEqual(result.isError, true);
 });
 

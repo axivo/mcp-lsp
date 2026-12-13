@@ -10,7 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Cancellation of a tool call reaches the language server as a `$/cancelRequest` notification
 - Test suite run with `node --test`, covering the tool schemas, the server factory and request cancellation
-- Tool titles and annotations, with `stop_server` marked destructive and every `get_*` tool marked read only
+- Tool titles and annotations, with `stop_server` marked destructive and every `get_*` and `preview_*` tool marked read only
+- `symbol` input on the 15 tools that take a position or a range, resolved through document then workspace symbols, listing the matches when a name matches several symbols
+- `get_editor_feature` tool, holding colors, folding ranges, highlights, linked editing range, selection range, semantic tokens and the four resolve tools
 
 ### Changed
 
@@ -19,11 +21,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Tool inputs defined and validated as zod schemas, with defaults kept in the schemas
 - SDK warnings written to stderr through the server logger
 - TypeScript 7 and Node.js module resolution
+- Locations answered as readable lines: path relative to the project, line counted from 1 and the code, ending with a `Checked:` line
+- Tool list reduced from 39 to 30 tools, the ten editor tools now features of `get_editor_feature`
+- `get_format` renamed to `preview_format`, since it answers edits and changes no file
+- `get_range_format` renamed to `preview_range_format`, for the same reason
+- `get_symbol_renames` renamed to `preview_rename`, since it previews a rename
+- `get_inlay_hint` replaced by the `inlay_hint_resolve` feature of `get_editor_feature`, its name read as the plural `get_inlay_hints`
 
 ### Fixed
 
 - Tool call with no arguments answering "No arguments provided" for tools whose inputs are all optional
 - Invalid tool input now answered as a tool error, instead of a plain text answer
+- Starting a language server stopped every process whose command line held the server command, now only the processes this server started are touched
+- Stopping a language server that ignores SIGTERM never sent SIGKILL, now it waits up to `shutdownGracePeriodMs` and checks the real exit
+- File paths with a space, a `#` or a `%` reached the language server as another file, now URIs are encoded and decoded
+
+### Removed
+
+- `get_code_resolves`, `get_colors`, `get_folding_ranges`, `get_highlights`, `get_inlay_hint`, `get_link_resolves`, `get_linked_editing_range`, `get_resolves`, `get_selection_range` and `get_semantic_tokens` tools, now `get_editor_feature` features
+- `find-process` dependency
 
 ## [1.1.0] - 2025-11-03
 
