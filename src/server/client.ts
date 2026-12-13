@@ -1029,9 +1029,10 @@ export class Client {
    * @param {string} project - Project name for connection and workspace management
    * @param {string} method - LSP method name (e.g., 'textDocument/completion')
    * @param {unknown} params - Method-specific parameters matching LSP specification
+   * @param {AbortSignal} [signal] - Signal of the tool call, its abort sends `$/cancelRequest` to the language server
    * @returns {Promise<unknown>} LSP response data or standardized error response
    */
-  async sendRequest(languageId: string, project: string, method: string, params: unknown): Promise<unknown> {
+  async sendRequest(languageId: string, project: string, method: string, params: unknown, signal?: AbortSignal): Promise<unknown> {
     if (!this.checkRateLimit(languageId)) {
       return this.response(`Rate limit exceeded for '${languageId}' language server.`);
     }
@@ -1039,10 +1040,22 @@ export class Client {
     if (!serverConnection || !serverConnection.process.stdin) {
       return this.response(`Language server '${project}' is not running.`);
     }
+    if (signal?.aborted) {
+      return this.response(`Request cancelled for '${method}' method.`);
+    }
+    const tokenSource = new CancellationTokenSource();
+    const cancel = () => tokenSource.cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
     try {
-      return await serverConnection.connection.sendRequest(method, params);
+      return await serverConnection.connection.sendRequest(method, params, tokenSource.token);
     } catch (error) {
+      if (signal?.aborted) {
+        return this.response(`Request cancelled for '${method}' method.`);
+      }
       return this.response(`Request failed for '${method}' method: ${error}`);
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+      tokenSource.dispose();
     }
   }
 
@@ -1056,9 +1069,10 @@ export class Client {
    * @param {string} file - Absolute or relative path to the target file
    * @param {string} method - LSP method name (e.g., 'textDocument/hover')
    * @param {unknown} params - Method-specific parameters with file URI
+   * @param {AbortSignal} [signal] - Signal of the tool call, its abort sends `$/cancelRequest` to the language server
    * @returns {Promise<unknown>} LSP response data or error message string
    */
-  async sendServerRequest(file: string, method: string, params: unknown): Promise<unknown> {
+  async sendServerRequest(file: string, method: string, params: unknown, signal?: AbortSignal): Promise<unknown> {
     const project = this.getServerInfo(file);
     if (!project) {
       if (this.connections.size === 0) {
@@ -1098,9 +1112,9 @@ export class Client {
       WorkspaceSymbolRequest.method
     ];
     if (methods.includes(method)) {
-      return this.sendRequest(languageId, project, method, params);
+      return this.sendRequest(languageId, project, method, params, signal);
     }
-    return this.sendRequest(languageId, project, method, params);
+    return this.sendRequest(languageId, project, method, params, signal);
   }
 
   /**
