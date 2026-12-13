@@ -6,7 +6,8 @@
  * lines, references from every whole word match in the opened files. Like
  * typescript-language-server, a hover first asks the client for its
  * `workspace/configuration`. With `FIXTURE_STUBBORN=1` it ignores SIGTERM and
- * the exit notification, as a server that hangs on shutdown would.
+ * the exit notification, as a server that hangs on shutdown would, and with
+ * `FIXTURE_NOISY=1` it writes more to stderr than a pipe holds.
  *
  * @module test/fixture/server
  * @author AXIVO
@@ -50,7 +51,13 @@ function getWord(uri, position) {
 if (stubborn) {
   process.on('SIGTERM', () => undefined);
 }
-connection.onRequest('initialize', () => ({
+connection.onRequest('initialize', () => {
+  if (process.env.FIXTURE_NOISY === '1') {
+    process.stderr.write(`${'noise '.repeat(20)}\n`.repeat(4000));
+  }
+  return initialize;
+});
+const initialize = ({
   capabilities: {
     definitionProvider: true,
     documentSymbolProvider: true,
@@ -60,7 +67,7 @@ connection.onRequest('initialize', () => ({
     workspaceSymbolProvider: true
   },
   serverInfo: { name: 'fixture', version: '1.0.0' }
-}));
+});
 connection.onNotification('textDocument/didOpen', (params) => {
   documents.set(params.textDocument.uri, params.textDocument.text);
 });

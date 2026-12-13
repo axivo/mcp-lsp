@@ -747,7 +747,8 @@ export class Client {
    * 
    * Configures cleanup handlers for process termination that remove project mappings,
    * clear file caches, close connections, and clean up tracking data structures
-   * to prevent memory leaks and stale references.
+   * to prevent memory leaks and stale references. The server's stderr is read
+   * into the debug log, so a chatty server never blocks on a full pipe.
    * 
    * @private
    * @param {string} project - Project name for cleanup scope identification
@@ -767,6 +768,13 @@ export class Client {
     };
     process.on('error', cleanup);
     process.on('exit', cleanup);
+    process.stderr?.setEncoding('utf8');
+    process.stderr?.on('data', (chunk: string) => {
+      const languageId = this.getLanguageId(project);
+      for (const line of chunk.split(/\r?\n/).filter((text) => text.trim())) {
+        this.logger.log({ languageId: languageId ?? project, level: 'debug', message: `Language server stderr: ${line}` });
+      }
+    });
   }
 
   /**
@@ -1330,6 +1338,9 @@ export class Client {
         await this.waitForExit(serverConnection.process, Client.shutdownWaitMs);
       }
     }
+    serverConnection.process.stdin?.destroy();
+    serverConnection.process.stdout?.destroy();
+    serverConnection.process.stderr?.destroy();
     this.connections.delete(project);
     this.openedFiles.delete(project);
     this.projectFiles.delete(project);

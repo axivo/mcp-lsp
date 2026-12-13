@@ -66,3 +66,13 @@ test('stopping a server that exits on its own sends no signal', async () => {
   assert.equal(child?.exitCode, 0);
   assert.equal(child?.signalCode, null);
 });
+
+test('a server that writes more to stderr than a pipe holds still starts, and its pipes close on stop', async () => {
+  const config = getConfig({ env: { FIXTURE_NOISY: '1' } });
+  const client = new Client(config, new Logger(config), '');
+  const answer = await client.startServer('typescript', 'fixture');
+  assert.match(answer.content[0]?.text ?? '', /Successfully started/);
+  const child = (client as unknown as { connections: Map<string, { process: { stderr: { destroyed: boolean } } }> }).connections.get('fixture')?.process;
+  await client.stopServer('fixture');
+  assert.equal(child?.stderr.destroyed, true);
+});
