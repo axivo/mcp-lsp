@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `get_hover` answers a header line with the relative path, the line counted from 1 and the symbol, then the language server's own text unchanged, parts separated by a blank line and a part with a language as a fenced block, then the notes line; an empty hover says so in words
 - MCP SDK moved from `@modelcontextprotocol/sdk` to `@modelcontextprotocol/server` 2.5.0
 - Server built by one `createServer()` factory served with `serveStdio()`, registering each tool with `registerTool()`
 - Tool inputs defined and validated as zod schemas, with defaults kept in the schemas

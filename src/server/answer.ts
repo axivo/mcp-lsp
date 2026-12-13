@@ -117,6 +117,36 @@ export class Answer {
   }
 
   /**
+   * Gets the text of a hover, whatever shape the language server sends it in
+   *
+   * A hover holds `MarkupContent`, a `MarkedString` or a list of them. A
+   * marked string with a language is a code block, kept with its language, so
+   * the signature reads as code and the documentation as text.
+   *
+   * @static
+   * @param {unknown} result - Hover answer, or null
+   * @returns {string | undefined} Text of the hover, or undefined when there is none or it is not a hover
+   */
+  static getHoverText(result: unknown): string | undefined {
+    if (!result || typeof result !== 'object' || !('contents' in result)) {
+      return undefined;
+    }
+    const part = (item: unknown): string => {
+      if (typeof item === 'string') {
+        return item;
+      }
+      if (item && typeof item === 'object' && 'value' in item) {
+        const { kind, language, value } = item as { kind?: string; language?: string; value: string };
+        return language && !kind ? `\`\`\`${language}\n${value}\n\`\`\`` : value;
+      }
+      return '';
+    };
+    const contents = (result as { contents: unknown }).contents;
+    const text = (Array.isArray(contents) ? contents.map(part) : [part(contents)]).map((item) => item.trim()).filter(Boolean).join('\n\n');
+    return text || undefined;
+  }
+
+  /**
    * Tells whether a language server answer is a location or a list of locations
    *
    * @static

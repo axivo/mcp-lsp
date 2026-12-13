@@ -1,5 +1,5 @@
 /**
- * Tests of get_hover: a language server that asks for its configuration gets an answer
+ * Tests of get_hover: the answer reads as lines whatever shape the hover takes, and the configuration is answered
  *
  * @module test/hover
  * @author AXIVO
@@ -17,8 +17,8 @@ import { call, connect, getConfig, project } from '../fixture/setup.ts';
 /**
  * Hovers over `greet` with the given language server configuration
  */
-async function hover(configuration?: Record<string, unknown>): Promise<string> {
-  const config = getConfig(configuration ? { configuration } : {});
+async function hover(configuration?: Record<string, unknown>, shape?: string): Promise<string> {
+  const config = getConfig({ ...(configuration ? { configuration } : {}), ...(shape ? { env: { FIXTURE_HOVER: shape } } : {}) });
   const logger = new Logger(config);
   const client = new Client(config, logger, '');
   const mcp = new Mcp(client, config, logger, 250, '');
@@ -36,10 +36,30 @@ async function hover(configuration?: Record<string, unknown>): Promise<string> {
 test('a hover works when the settings give the language server no configuration', async () => {
   const text = await hover();
   assert.doesNotMatch(text, /Unhandled method/);
-  assert.match(text, /`greet` \[null,null\]/);
+  assert.equal(text, 'greet.ts:1 greet\n`greet` [null,null]');
 });
 
 test('each configuration item gets its own section of the settings, or null', async () => {
   const text = await hover({ typescript: { format: { indentSize: 4 } } });
-  assert.match(text, /`greet` \[\{\\"indentSize\\":4\},null\]/);
+  assert.equal(text, 'greet.ts:1 greet\n`greet` [{"indentSize":4},null]');
+});
+
+test('a plain text hover is kept as the language server wrote it', async () => {
+  assert.equal(await hover(undefined, 'plaintext'), 'greet.ts:1 greet\nfunction greet()\n  greets a name');
+});
+
+test('a marked string with a language becomes a fenced block in that language', async () => {
+  assert.equal(await hover(undefined, 'marked'), 'greet.ts:1 greet\n```typescript\nfunction greet()\n```');
+});
+
+test('a markdown string keeps its own sections, unchanged', async () => {
+  assert.equal(await hover(undefined, 'string'), 'greet.ts:1 greet\n**greet**\n\n---\nSection one');
+});
+
+test('a list of parts is written part by part, with a blank line between them', async () => {
+  assert.equal(await hover(undefined, 'array'), 'greet.ts:1 greet\n```typescript\nfunction greet()\n```\n\nThe *greeting* of a name.');
+});
+
+test('an empty hover says there is nothing to show', async () => {
+  assert.equal(await hover(undefined, 'empty'), 'The language server has nothing to show at greet.ts:1.');
 });

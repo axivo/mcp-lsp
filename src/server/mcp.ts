@@ -626,7 +626,7 @@ export class Mcp {
    * @private
    * @param {object} args - Position and file context for hover information
    * @param {ServerContext} ctx - Request context, its signal cancels the language server request
-   * @returns {Promise<Hover | string>} Hover content with documentation or error message
+   * @returns {Promise<unknown>} The signature and documentation as lines, with the notes line, or the error message
    */
   private async handleGetHover(args: Input<'getHover'>, ctx: ServerContext): Promise<unknown> {
     const target = await this.getTarget(args, ctx.mcpReq.signal);
@@ -638,11 +638,16 @@ export class Mcp {
       textDocument: { uri: Uri.fromPath(target.file) }
     };
     const result = await this.client.sendServerRequest(target.file, HoverRequest.method, params, ctx.mcpReq.signal);
-    const noteLine = args.symbol ? await this.notes.line(target, ctx.mcpReq.signal) : undefined;
-    if (!noteLine || Answer.getError(result) !== undefined) {
+    if (Answer.getError(result) !== undefined) {
       return result;
     }
-    return `${typeof result === 'string' ? result : JSON.stringify(result)}\n${noteLine}`;
+    const project = this.client.getProjectRoot(target.file);
+    const file = project ? relative(project.path, resolve(target.file)) : target.file;
+    const start = (result as { range?: { start: { line: number } } } | null)?.range?.start.line ?? target.position.line;
+    const text = Answer.getHoverText(result);
+    const noteLine = args.symbol ? await this.notes.line(target, ctx.mcpReq.signal) : undefined;
+    const lines = text ? [`${file}:${start + 1} ${args.symbol ?? target.name}`, text] : [`The language server has nothing to show at ${file}:${target.position.line + 1}.`];
+    return [...lines, ...(noteLine ? [noteLine] : [])].join('\n');
   }
 
   /**
