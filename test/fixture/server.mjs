@@ -16,6 +16,7 @@
  * document symbols are flat and start a line above the name, as pyright
  * starts a decorated class at its decorator. `FIXTURE_FAIL` is written to
  * stderr before the stand-in exits with code 1, as a server that cannot start.
+ * With `FIXTURE_ALIASES=1` the workspace symbols also list imported names.
  *
  * @module test/fixture/server
  * @author AXIVO
@@ -31,6 +32,7 @@ const connection = createMessageConnection(new StreamMessageReader(process.stdin
 const documents = new Map();
 const stubborn = process.env.FIXTURE_STUBBORN === '1';
 const wide = process.env.FIXTURE_WIDE === '1';
+const aliases = process.env.FIXTURE_ALIASES === '1';
 const declaration = /\b(?:class|const|function|interface)\s+([A-Za-z_$][\w$]*)/;
 
 /**
@@ -45,6 +47,21 @@ function getText(uri) {
     }
   }
   return documents.get(uri);
+}
+
+/**
+ * Lists the names a document imports, as typescript-language-server lists them among workspace symbols
+ */
+function getImports(uri) {
+  const imports = [];
+  getText(uri).split('\n').forEach((text, line) => {
+    const names = /^import (?:type )?\{([^}]*)\}/.exec(text);
+    for (const name of names ? names[1].split(',').map((part) => part.trim()).filter(Boolean) : []) {
+      const character = text.indexOf(name);
+      imports.push({ kind: 13, location: { range: { end: { character: character + name.length, line }, start: { character, line } }, uri }, name });
+    }
+  });
+  return imports;
 }
 
 /**
@@ -174,7 +191,7 @@ connection.onRequest('textDocument/documentSymbol', (params) => getSymbols(param
   range: getItem(symbol).range,
   selectionRange: symbol.location.range
 }));
-connection.onRequest('workspace/symbol', (params) => [...documents.keys()].flatMap(getSymbols).filter((symbol) => symbol.name.includes(params.query ?? '')));
+connection.onRequest('workspace/symbol', (params) => [...documents.keys()].flatMap((uri) => [...getSymbols(uri), ...(aliases ? getImports(uri) : [])]).filter((symbol) => symbol.name.includes(params.query ?? '')));
 connection.onRequest('textDocument/definition', (params) => {
   const word = getWord(params.textDocument.uri, params.position);
   return [...documents.keys()].flatMap(getSymbols).filter((symbol) => symbol.name === word).map((symbol) => symbol.location);

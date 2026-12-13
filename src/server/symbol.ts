@@ -88,6 +88,39 @@ export class Symbols {
   }
 
   /**
+   * Leaves out the imports and re-exports among several matches of a name
+   *
+   * typescript-language-server lists `import { Store }` as a workspace symbol
+   * named Store, so a name with one class and three imports looked like four
+   * symbols. An import is not in the document symbols of its file, which list
+   * what the file declares, so a match that its file does not declare is an
+   * alias of a symbol declared elsewhere. When the document symbols cannot be
+   * read, or every match is an alias, the matches stay as they were.
+   *
+   * @private
+   * @param {Target[]} matches - Symbols that match a name
+   * @param {AbortSignal} [signal] - Signal of the tool call
+   * @returns {Promise<Target[]>} The matches that their files declare
+   */
+  private async dropAliases(matches: Target[], signal?: AbortSignal): Promise<Target[]> {
+    if (matches.length < 2) {
+      return matches;
+    }
+    const declared = new Map<string, Target[] | undefined>();
+    for (const file of new Set(matches.map((match) => match.file))) {
+      const uri = Uri.fromPath(file);
+      const answer = await this.client.sendServerRequest(file, DocumentSymbolRequest.method, { textDocument: { uri } }, signal);
+      declared.set(file, Array.isArray(answer) ? this.flatten(answer as LspSymbol[], uri) : undefined);
+    }
+    const kept = matches.filter((match) => {
+      const own = declared.get(match.file);
+      const short = match.name.split('.').at(-1);
+      return !own || own.some((symbol) => symbol.name.split('.').at(-1) === short && symbol.range.start.line <= match.position.line && match.position.line <= symbol.range.end.line);
+    });
+    return kept.length ? kept : matches;
+  }
+
+  /**
    * Finds where a name starts, since some servers give the start of the whole declaration
    *
    * pyright starts a decorated class at its decorator, and others start a
@@ -197,6 +230,7 @@ export class Symbols {
       matches = Array.isArray(workspace) ? this.match(this.flatten(workspace as LspSymbol[], uri), name) : [];
       scope = 'project';
     }
+    matches = await this.dropAliases(matches, signal);
     if (matches.length === 1 && matches[0]) {
       return matches[0];
     }
@@ -237,7 +271,7 @@ export class Symbols {
     if (name.includes('.')) {
       candidates = await this.qualify(candidates, signal);
     }
-    const matches = this.match(candidates, name);
+    const matches = await this.dropAliases(this.match(candidates, name), signal);
     if (matches.length === 1 && matches[0]) {
       return matches[0];
     }

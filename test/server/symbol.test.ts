@@ -66,3 +66,20 @@ test('a call with neither a symbol nor a whole position is refused, naming both 
   assert.equal(result.isError, true);
   assert.match(result.content[0]?.text ?? '', /Pass `symbol`, or both `line` and `character`/);
 });
+
+test('an imported name is not counted as a second symbol of that name', async () => {
+  const aliased = getConfig({ env: { FIXTURE_ALIASES: '1' } });
+  const own = new Logger(aliased);
+  const other = new Client(aliased, own, '');
+  const second = await connect(new Mcp(other, aliased, own, 250, '').createServer());
+  try {
+    await call(second, 'start_server', { language_id: 'typescript', project: 'fixture' });
+    const byFile = (await call(second, 'get_symbol_definitions', { file_path: join(project, 'polite.ts'), symbol: 'Greeter' })).content[0]?.text ?? '';
+    assert.match(byFile, /^greet\.ts:5: export class Greeter \{$/m);
+    const byName = (await call(second, 'get_symbol', { language_id: 'typescript', symbol: 'Greeter' })).content[0]?.text ?? '';
+    assert.match(byName, /^Greeter at greet\.ts:5\b/m);
+  } finally {
+    await other.stopServer('fixture');
+    await second.close();
+  }
+});

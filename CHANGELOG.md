@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- An imported or re-exported name is no longer counted as a second symbol: among several matches, one that its file's document symbols do not declare is left out, so `import { Store }` no longer makes `Store` ambiguous
 - A language server that exits while starting fails the start at once, naming its exit code and the last lines it wrote, instead of waiting for `timeoutMs`; a failed start no longer leaves the project looking started
 - A start that fails on a missing `tsserver.js`, as with TypeScript 7, names the `configuration.tsserver.path` fix
 - A tool with no language server running for its file says so and names `start_server`, instead of saying no symbol was found
